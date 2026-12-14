@@ -1,3 +1,4 @@
+import { Fleet, Watershed, useJourney } from "./Scene";
 import { useEffect, useState as state, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import L from "leaflet";
@@ -33,7 +34,10 @@ const date = (s: number) => new Date((s + 10800) * 1000).toISOString(),
   day = (s: number) => date(s).slice(0, 10).split("-").reverse().join("."),
   when = (s: number) => day(s) + " · " + hour(s);
 const money = (v: number) =>
-  (v / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
+  (v / 100).toLocaleString("tr-TR", {
+    minimumFractionDigits: v % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  }) + " TL";
 async function api(path: string, body?: any) {
   const r = await fetch(
     "/api/" + path,
@@ -67,6 +71,8 @@ function Grid({ rows }: any) {
   );
 }
 function MapView({
+  journey,
+  finish,
   regions,
   selected,
   select,
@@ -116,6 +122,14 @@ function MapView({
     const m = map.current,
       g = L.layerGroup().addTo(m);
     const r = regions[selected];
+    const riskFill = (name) => {
+      const i = regions.findIndex((a) => a.name === name);
+      return layer === "Risk" && data.scenario
+        ? colors[data.rows[i].hours[index].level]
+        : layer === "Yatırım" && plan?.rows.some((v) => v.place === name)
+          ? "#1cbe99"
+          : null;
+    };
     L.geoJSON(districts as any, {
       style: (f) => ({
         color:
@@ -125,7 +139,14 @@ function MapView({
               ? "#809eb8"
               : "#8a9da3",
         weight: f.properties.name === r.name ? 2 : 1,
-        fillOpacity: f.properties.name === r.name ? 0.1 : 0,
+        fillColor: riskFill(f.properties.name) || "#008c81",
+        fillOpacity: riskFill(f.properties.name)
+          ? f.properties.name === r.name
+            ? 0.58
+            : 0.28
+          : f.properties.name === r.name
+            ? 0.12
+            : 0,
       }),
       onEachFeature: (f, p) => {
         p.on("click", () =>
@@ -133,7 +154,7 @@ function MapView({
         );
       },
     }).addTo(g);
-    m.panTo([r.lat, r.lon], { animate: false });
+    if (!journey) m.panTo([r.lat, r.lon], { animate: false });
     const label = (x, y, name, cls) =>
       L.marker([x, y], {
         interactive: false,
@@ -152,6 +173,11 @@ function MapView({
       if (layer !== "Risk") {
         value = {
           Yağış: h.rain,
+          Birikim: h.pond,
+          Drenaj: data.rows[i].physical?.drain,
+          Geçirimsizlik: data.rows[i].physical
+            ? Math.round(data.rows[i].physical.sealed * 100)
+            : null,
           Yoğunluk: p.density,
           "Bitki örtüsü": p.geo?.vegetation,
           Yapılaşma: p.geo?.built,
@@ -162,7 +188,9 @@ function MapView({
           "Geçmiş olaylar": data.events?.some((e) => e.ilce === p.name)
             ? "◆"
             : null,
-          Ekipler: teams.filter((t) => t.base === i).length || null,
+          Ekipler:
+            teams.filter((t) => t.base === i && t.state !== "Hareket halinde")
+              .length || null,
           Yatırım: plan?.rows.find((v) => v.place === p.name) ? "₺" : null,
         }[layer];
         color = value == null ? "#788598" : "#087eb4";
@@ -210,7 +238,8 @@ function MapView({
     return () => {
       g.remove();
     };
-  }, [selected, data, index, layer, teams, plan, admin]);
+  }, [selected, data, index, layer, teams, plan, admin, journey]);
+  useJourney(map, journey, regions, finish);
   return <div ref={div} className="map" />;
 }
 function Plot({ hours, index, admin, pick, risk }: any) {
@@ -266,7 +295,10 @@ function Plot({ hours, index, admin, pick, risk }: any) {
               stroke="#0ca58d"
               strokeWidth={3}
               dot={false}
-              isAnimationActive={false}
+              isAnimationActive={
+                !matchMedia("(prefers-reduced-motion: reduce)").matches
+              }
+              animationDuration={420}
             />
           ) : (
             <Bar
@@ -274,7 +306,10 @@ function Plot({ hours, index, admin, pick, risk }: any) {
               dataKey="rain"
               fill="#3487dc"
               radius={[3, 3, 0, 0]}
-              isAnimationActive={false}
+              isAnimationActive={
+                !matchMedia("(prefers-reduced-motion: reduce)").matches
+              }
+              animationDuration={420}
             />
           )}
           <ReferenceLine x={index} stroke="#eb732c" strokeWidth={2} />
@@ -302,7 +337,10 @@ function Ranking({ rows, title }: any) {
                 dataKey="value"
                 fill="#28bca6"
                 label={{ position: "insideRight", fill: "#112" }}
-                isAnimationActive={false}
+                isAnimationActive={
+                  !matchMedia("(prefers-reduced-motion: reduce)").matches
+                }
+                animationDuration={420}
               />
             </BarChart>
           </div>
@@ -426,10 +464,71 @@ function App() {
     [tick, Z] = state(0),
     [event, V] = state("Su baskını");
   const sim = mode === "sim";
+  const [custom, setCustom] = state<any[]>(null),
+    [journey, travel] = state<any>(null),
+    [auto, play] = state(false),
+    [show, reveal] = state(false),
+    [arrival, arrive] = state("");
+  const units =
+    admin && sim
+      ? (custom ??
+        data?.teams?.map((t, i) => ({
+          ...t,
+          id: "unit" + i,
+          label: t.kind + " " + (i + 1),
+        })) ??
+        [])
+      : [];
+  function update(list) {
+    setCustom(list);
+    K("Tümü");
+    Lay("Ekipler");
+    arrive("");
+  }
+  function move(unit) {
+    play(false);
+    arrive("");
+    K("Tümü");
+    Lay("Ekipler");
+    travel({ ...unit, to: selected });
+    document.querySelector(".atlas")?.scrollIntoView({
+      block: "center",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
+  function finish(u) {
+    setCustom(
+      units.map((t) =>
+        t.id === u.id ? { ...t, base: u.to, state: "Görevde" } : t,
+      ),
+    );
+    arrive(
+      u.label + " · " + regions[u.to].name + " hedefine ulaştı (simülasyon)",
+    );
+    travel(null);
+  }
+  useEffect(() => {
+    travel(null);
+    play(false);
+    arrive("");
+    if (!admin) {
+      setCustom(null);
+      K("Tümü");
+      H(false);
+    }
+  }, [mode, admin, invest]);
+  useEffect(() => {
+    if (!auto) return;
+    const timer = setInterval(() => X((i) => (i + 1) % 72), 950);
+    return () => clearInterval(timer);
+  }, [auto]);
+
   const requestId = useRef(0);
   useEffect(() => {
     requestId.current++;
-  }, [mode, budget, admin]);
+  }, [mode, admin]);
   function ring(msg: string) {
     N(msg);
     if (sound) {
@@ -482,7 +581,15 @@ function App() {
           });
       })
       .catch((e) => {
-        if (ok) E(e.message);
+        if (ok) {
+          E(e.message);
+          if (admin && e.message === "Belediye girişi gerekli.") {
+            A(false);
+            I(false);
+            P(null);
+            B(true);
+          }
+        }
       });
     const timer =
       mode === "live"
@@ -518,8 +625,11 @@ function App() {
   const reg = regions[selected],
     row = data?.rows[selected],
     h = row?.hours[index];
-  const teams =
-    data?.teams?.filter((t) => filter === "Tümü" || filter === t.kind) || [];
+  const teams = units
+    .filter((t) => filter === "Tümü" || filter === t.kind)
+    .map((t) =>
+      journey?.id === t.id ? { ...t, state: "Hareket halinde" } : t,
+    );
   const ranked =
     admin && data
       ? regions
@@ -685,6 +795,8 @@ function App() {
                     password: new FormData(e.currentTarget).get("password"),
                   });
                   D(null);
+                  E("");
+                  reveal(false);
                   A(true);
                   B(false);
                 } catch (err) {
@@ -693,17 +805,26 @@ function App() {
               }}
             >
               <h2>Belediye girişi</h2>
+              <p>
+                {location.host} · Bu kurulumun ilk açılışında belirlenen
+                parolayı kullanın.
+              </p>
               <input
                 required
-                type="password"
+                type={show ? "text" : "password"}
+                autoComplete="current-password"
                 autoFocus
                 placeholder="Parola"
                 name="password"
               />
+              <button type="button" onClick={() => reveal(!show)}>
+                {show ? "Gizle" : "Göster"}
+              </button>
               <button className="primary">Giriş yap</button>
               <button
                 type="button"
                 onClick={() => {
+                  reveal(false);
                   B(false);
                   E("");
                 }}
@@ -765,10 +886,29 @@ function App() {
                 değerlendirme yapılamıyor.
               </div>
             )}
+            {admin && sim && !invest && (
+              <>
+                <Fleet
+                  regions={regions}
+                  selected={selected}
+                  units={units}
+                  update={update}
+                  move={move}
+                  trip={journey}
+                />
+                {arrival && (
+                  <div className="banner" role="status">
+                    {arrival}
+                  </div>
+                )}
+              </>
+            )}
             <div className="workspace">
               <section className="atlas">
                 <MapView
                   {...{
+                    journey,
+                    finish,
                     regions,
                     selected,
                     select,
@@ -822,6 +962,9 @@ function App() {
                         " · " +
                         {
                           Yağış: "mm",
+                          Drenaj: "mm/sa · sentetik",
+                          Birikim: "mm · sentetik",
+                          Geçirimsizlik: "% · sentetik",
                           Rüzgâr: "derece",
                           Yoğunluk: "kişi/km²",
                           "Bitki örtüsü": "% · ESA 2021 · 500 m",
@@ -883,9 +1026,14 @@ function App() {
                       Bütçe (TL)
                       <input
                         inputMode="decimal"
-                        maxLength={16}
+                        maxLength={22}
                         value={budget}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter")
+                            document.getElementById("plan-submit")?.click();
+                        }}
                         onChange={(e) => {
+                          requestId.current++;
                           U(e.target.value);
                           P(null);
                           Lay(sim ? "Risk" : "Yağış");
@@ -894,9 +1042,11 @@ function App() {
                     </label>
                     <button
                       className="primary"
+                      id="plan-submit"
                       disabled={cents(budget) == null}
                       onClick={async () => {
                         try {
+                          E("");
                           const id = ++requestId.current;
                           const result = await api("municipality/plan", {
                             mode,
@@ -911,14 +1061,43 @@ function App() {
                         }
                       }}
                     >
-                      Plan oluştur
+                      {sim ? "Plan oluştur" : "Uygunluğu kontrol et"}
                     </button>
                     {cents(budget) == null && "Geçersiz tutar"}
+                    {!sim && (
+                      <button
+                        onClick={() => {
+                          D(null);
+                          P(null);
+                          M("sim");
+                          Lay("Risk");
+                        }}
+                      >
+                        Senaryoda planla
+                      </button>
+                    )}
                     {plan && (
-                      <p>
-                        Kullanılan {money(plan.spent)} · Kalan{" "}
-                        {money(plan.left)}
-                      </p>
+                      <>
+                        <p>
+                          {plan.rows.length
+                            ? plan.rows.length + " proje seçildi"
+                            : !sim
+                              ? plan.source
+                              : plan.left === 0
+                                ? "Bütçe sıfır."
+                                : "En küçük paket 90.000 TL."}
+                        </p>
+                        <p>
+                          Kullanılan {money(plan.spent)} · Kalan{" "}
+                          {money(plan.left)}
+                        </p>
+                        {plan && (
+                          <p>
+                            {plan.rows.find((p) => p.place === reg.name)
+                              ?.name || "Bu ilçede seçili paket yok."}
+                          </p>
+                        )}
+                      </>
                     )}
                   </>
                 ) : (
@@ -941,6 +1120,23 @@ function App() {
                             : "Yerel su birikimi ve geçirimsizlik doğrulanmadı.")}
                       </p>
                     </div>
+                    {sim && row.physical && (
+                      <>
+                        <Watershed
+                          physical={row.physical}
+                          color={colors[h.level]}
+                          h={h}
+                        />
+                        <button
+                          className="on"
+                          disabled={!!journey}
+                          onClick={() => play(!auto)}
+                        >
+                          {auto ? "Ⅱ Durdur" : "▶ 72 saati oynat"}
+                        </button>{" "}
+                        <small>{when(h.t)} TSİ</small>
+                      </>
+                    )}
                     <div className="flex justify-between gap-2">
                       {[
                         ["Yağış", "mm", h.rain],
@@ -1038,6 +1234,7 @@ function App() {
                   "Yüzey eğimi",
                   "Rakım",
                   "Yeşil alan",
+                  ...(sim ? ["Drenaj", "Birikim", "Geçirimsizlik"] : []),
                   "Ekipler",
                   "Geçmiş olaylar",
                   "Yatırım",
@@ -1065,9 +1262,9 @@ function App() {
                 <section>
                   <h3>Yatırım seçenekleri</h3>
                   <p>
-                    Örnek öncelik = %50 arazi duyarlılığı + %25 nüfus maruziyeti
-                    + %25 ek fayda. TL başına öncelik sırasıyla her alana en
-                    fazla bir paket seçilir. Yaklaşık çözüm.
+                    {sim
+                      ? "Öncelik %50 duyarlılık, %25 maruziyet ve %25 ek faydadan oluşur. Paket büyüklüğü ve yerel faydayla ağırlıklandırılır. Bütçeye sığan en yüksek toplam örnek fayda için ilçede tek proje seçilir."
+                      : "Saha uygunluğu ve maliyetler doğrulanmadı. Örnek bütçe hesabı için Senaryo modunu seçin."}
                   </p>
                   {plan && (
                     <>
@@ -1254,7 +1451,7 @@ function App() {
                           </p>
                           <Grid
                             rows={nearby.map((t) => [
-                              t.kind,
+                              t.label,
                               t.mobile ? "Hareketli" : "Sabit istasyon",
                               regions[t.base].name,
                               t.state,

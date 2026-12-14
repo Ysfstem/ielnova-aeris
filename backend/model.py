@@ -9,6 +9,33 @@ def terrain(i):
     return list(C["classes"])[i % 3], [(40 + (i * k) % 61) / 100 for k in (7, 13, 19)]
 
 
+def surface(i):
+    zone, (river, low, sealed) = terrain(i)
+    return dict(
+        zone=zone,
+        river=river,
+        low=low,
+        sealed=sealed,
+        drain=2 + (i * 17 % 85) / 10,
+        source=SIM,
+    )
+
+
+def runoff(series, params):
+    # Yalnız simülasyon. Saat sonunda yüzeyde kalan eşdeğer su (mm).
+    stored = 0
+    out = []
+    for mm in series:
+        if mm is None or stored is None:
+            stored = None
+        else:
+            stored = max(
+                0, stored + mm * (0.25 + 0.75 * params["sealed"]) - params["drain"]
+            )
+        out.append(None if stored is None else round(stored, 2))
+    return out
+
+
 def rain(i, j):
     return round(
         sum(
@@ -28,9 +55,9 @@ def level(score):
     return 5 if score is None else sum(score >= t for t in C["thresholds"])
 
 
-def risk(series, j, local):
+def risk(series, j, local, pond=0):
     window = series[j - 71 : j + 1]
-    if not local or len(window) != 72 or None in window:
+    if pond is None or not local or len(window) != 72 or None in window:
         return None, []
     zone, factors = local
     if None in factors:
@@ -38,6 +65,8 @@ def risk(series, j, local):
     vals = [sum(window[-3:]), sum(window), *factors]
     norm = [min(1, max(0, x / y)) for x, y in zip(vals, C["limits"])]
     a, b, c = C["weights"]
+    if pond:
+        norm[3] = min(1, norm[3] + (1 - norm[3]) * pond / 20)
     weights = [a, b] + [c * x for x in C["classes"][zone]]
     terms = dict(
         zip(
@@ -45,7 +74,7 @@ def risk(series, j, local):
                 "3 saatlik yağış",
                 "72 saatlik yağış",
                 "Dere yakınlığı",
-                "Alçak alan",
+                "Birikim",
                 "Geçirimsizlik",
             ],
             [100 * x * y for x, y in zip(norm, weights)],
@@ -56,24 +85,48 @@ def risk(series, j, local):
     ]
 
 
+def allocate(groups, budget):
+    # İlçe başına en fazla bir alternatif. Aynı maliyette en yüksek toplam faydayı sakla.
+    states = {0: (0, [])}
+    for options in groups:
+        next_states = states.copy()
+        for price, (value, chosen) in states.items():
+            for opt in options:
+                total = price + opt["price"]
+                score = value + opt["utility"]
+                if total <= budget and score > next_states.get(total, (-1,))[0]:
+                    next_states[total] = (score, chosen + [opt])
+        states = next_states
+    spent = max(states, key=lambda k: (states[k][0], -k))
+    return spent, states[spent][1]
+
+
 def plan(regions, budget, sim):
-    remaining = budget
-    choices = []
+    groups = []
     for i, r in enumerate(regions if sim else []):
+        p = surface(i)
         zone, local = terrain(i)
-        hazard = sum(x * y for x, y in zip(local, C["classes"][zone]))
+        river, low, sealed = local
+        deficit = 1 - p["drain"] / 12
+        hazard = (
+            0.75 * sum(x * y for x, y in zip(local, C["classes"][zone]))
+            + 0.25 * deficit
+        )
         exposure = min(1, r["pop"] / C["populationMax"])
+        fit = [deficit, (low + river) / 2, sealed, 1 - abs(sealed - 0.6)]
+        options = []
         for k, (name, unit, cost, size, check, benefit, value) in enumerate(
             C["projects"]
         ):
-            if (i + k) % 5 == 0:
+            if (i + k) % 5 == 0 or fit[k] < 0.4:
                 continue
-            capacity = size * (1 + i % 3)
+            capacity = size * (1 + (i * 7 + k * 5) % 3)
             price = cost * capacity * 100
+            impact = value * fit[k]
             utility = sum(
-                x * y for x, y in zip(C["priority"], [hazard, exposure, value])
+                x * y for x, y in zip(C["priority"], [hazard, exposure, impact])
             )
-            choices.append(
+            options.append(
                 dict(
                     place=r["name"],
                     name=name,
@@ -82,21 +135,18 @@ def plan(regions, budget, sim):
                     size=capacity,
                     capacity=capacity,
                     price=price,
-                    why=f"{zone} · Y {hazard:.2f} · maruziyet {exposure:.2f} · {benefit} {value} · {check} şart",
+                    why=f"{zone} · duyarlılık {hazard:.2f} · maruziyet {exposure:.2f} · {benefit} {impact:.2f} · {check} şart",
                     evidence=SIM,
                     date=C["priceDate"],
-                    ratio=utility / price,
+                    utility=round(utility * impact * (capacity / size) ** 0.8 * 10000),
                 )
             )
-    chosen = {}
-    for p in sorted(choices, key=lambda p: -p["ratio"]):
-        if p["place"] not in chosen and p["price"] <= remaining:
-            remaining -= p["price"]
-            chosen[p["place"]] = p
+        groups.append(options)
+    spent, rows = allocate(groups, budget)
     return dict(
-        rows=list(chosen.values()),
-        spent=budget - remaining,
-        left=remaining,
+        rows=rows,
+        spent=spent,
+        left=budget - spent,
         source=SIM if sim else "Doğrulanmış maliyet ve uygunluk yok",
         scenario=sim,
     )

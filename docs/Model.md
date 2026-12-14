@@ -41,3 +41,13 @@ Yapısal duyarlılık Y kalıcı koşulu temsil ettiği için ağırlığı 0,50
 ## İsteğe bağlı katmanların içe aktarım tanımı
 
 Henüz otomatik aktarım yoktur. Gelecek işlem için ilçe anahtarı, kaynak URL, lisans, tarih, çözünürlük, kapsama oranı, birim ve eksik değer kodu zorunludur. Copernicus DEM’den metre ve eğim derecesi üretilir. HydroRIVERS ile aynı EPSG:32635 projeksiyonuna dönüştürülen noktanın en yakın çizgiye uzaklığı metre olarak alınır. Kapalı dereler için saha kontrolü gerekir. Copernicus Imperviousness ve İBB yeşil alan poligonları doğrulanmış alan kesişimleriyle oranlanır. Park sayısı ve kanal arızası vekil değişken değildir. Saha doğrulaması, lisans onayı ve bağımsız kalibrasyon tamamlanmadan gerçek model açılmaz.
+
+## Güncel senaryo • birikim ve paket seçimi
+
+Bu bölüm önceki v1 senaryosunun birikim ve seçim kurallarını günceller. Canlı ve arşiv modunda bu hesaplar yapılmaz. Model gözlemle kalibre edilmemiştir. Gerçek fiziksel veri katmanları yalnızca bilgi verir.
+
+Sabit örnek geçirimsizlik G korunur. Drenaj miktarı 2 + ((17 × i) mod 85) / 10 mm/sa alınır. İlk etiket öncesinde su sıfır varsayılır. Her saatte kalan su B = maks(0, önceki B + yağış × (0,25 + 0,75 G) − drenaj). Eksik saatten sonra B bilinmez. Alçak alan katkısında A yerine min(1, A + (1 − A) × B / 20) kullanılır. 20 mm yalnızca örnek doygunluk ölçeğidir. B bir yüzey alanına yayılmış eşdeğer mm değeridir. Gerçek taşkın yüksekliği değildir.
+
+Yatırımda duyarlılık = 0,75 Y + 0,25 (1 − drenaj / 12). Dört türün uygunluk çarpanları sırasıyla drenaj açığı, (A+D)/2, G ve 1−|G−0,6| olarak varsayılır. Çarpanı 0,4 altındaki paketler ile (i+k) mod 5 sıfır olan seçenekler dışlanır. Birim paket sayısı n = 1 + ((7i + 5k) mod 3). Yerel etki, v1 temel faydası ile uygunluk çarpımına eşittir. Öncelik, duyarlılık, maruziyet ve yerel etkinin 0,50/0,25/0,25 ağırlıklı toplamıdır. Karşılaştırma değeri öncelik × yerel etki × n^0,8 olarak 10.000 ölçeğinde yuvarlanır. Yerel etki hem öncelikte hem uygulanabilir faydayı ölçeklerken kullanılır. Üs artan paket büyüklüğünün azalan ek katkısını varsayar.
+
+Dinamik programlama her ilçe için hiçbirini almama ve bir uygun paket seçme seçeneklerini karşılaştırır. Aynı toplam kuruş maliyetinde en yüksek toplam değeri saklar. Eşit faydada düşük maliyet seçilir. Bu sadece tanımlı sentetik paket kümesinin çözümüdür. 1.000.000 TL için güncel simülasyon altı proje seçer. Kalibrasyon için tarihli yağış, drenaj, gerçek su seviyesi ve bağımsız doğrulama olayları gerekir.

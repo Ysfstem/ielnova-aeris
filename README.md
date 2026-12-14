@@ -30,3 +30,12 @@ Bir yolcu, bir koordinatör ve bir planlamacı aynı sağanağa farklı zaman ö
 ## Güncel veri bağlantıları
 
 Normal açılışta Canlı, çevrimdışı açılışta Arşiv seçilir. Yerel veriler bölümünde 39 örnek noktanın statik coğrafi ölçümleri bulunur. Canlı yatırım sekmesinde ECMWF SEAS5 aylık model verileri kullanılır. [Kaynak, kapsam, lisans ve yeniden üretim](docs/Kaynaklar.md) bilgileri ilk teslimdeki Model.md ve sunumun veri kapsamını günceller. Gerçek sel puanı kalibrasyon ve eksik fiziksel girdiler nedeniyle kapalıdır.
+
+## Ekip ve su birikimi demosu
+
+Her yerel sunucu kendi veritabanındaki parolayı kullanır. Başlatma terminalinde yazan adresi açın. Bir önizleme parolası diğer kurulumlarda geçerli olmayabilir.
+
+1. Senaryo modunda **72 saati oynat** ile yağışın ve yüzeyde kalan suyun değişimini izleyin. Su miktarı örnek birim alan için eşdeğer mm değeridir. Sokaktaki su derinliği değildir.
+2. Yerel yönetimler için giriş yapın. Acil durum ekranında ekip kodu ve türü girin. Başlangıç ilçesini seçin ya da rastgele bırakın. Kişisel bilgi girmeyin. **Ekip ekle** ile kaydedin.
+3. Haritada hedef ilçeyi seçip **Hareketi başlat** düğmesine basın. Gösterim kuş uçuşu animasyondur. Gerçek rota, süre veya sevk yoktur. Varınca ekip görevde olur. Yeniden kullanmak için durumunu uygun yapın. Liste bu sekmede oturum boyunca tutulur, yenileme veya çıkışta sıfırlanır. Sekme veya mod değişikliği devam eden hareketi iptal eder.
+4. Yatırımda 1.000.000,50 gibi Türkçe biçimli tutar girebilirsiniz. İlk sunumdaki kaldırım örneği önceki sürüme aittir. Güncel yöntem ve sınırlar docs/Model.md sonundadır.

@@ -32,3 +32,8 @@ test("Daha düşük ve tam saat", () =>
     ).map((h) => h.j),
     [2],
   ));
+test("Türkçe bütçe biçimleri", () =>
+  assert.deepEqual(
+    ["1.000.000", "150.000,45", "12.34.56", "1,2,3"].map(cents),
+    [100000000, 15000045, null, null],
+  ));

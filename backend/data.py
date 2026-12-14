@@ -103,12 +103,15 @@ def weather(mode, admin=False):
                 and v.get("modelPoint") == w["modelPoint"]
             ]
         )
+        physical = surface(i) if sim else None
+        pond = runoff(series, physical) if sim else [None] * 145
         hours = []
         for j in range(73, 145):
-            score, why = risk(series, j, terrain(i) if sim else None)
+            score, why = risk(series, j, terrain(i) if sim else None, pond[j])
             d = dict(
                 t=ref + (j - 72) * 3600,
                 rain=series[j],
+                pond=pond[j],
                 rain3=total(j - 2, 3),
                 rain72=total(j - 71),
                 gust=None if sim else h.get("wind_gusts_10m", [None] * 145)[j],
@@ -127,6 +130,7 @@ def weather(mode, admin=False):
         result.append(
             dict(
                 hours=hours,
+                physical=physical,
                 past=total(1),
                 future=total(73),
                 same=same,

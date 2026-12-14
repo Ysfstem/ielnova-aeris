@@ -9,6 +9,9 @@ export function alarm(
   );
 }
 export function cents(s: string) {
+  s = s.trim();
+  if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s))
+    s = s.replaceAll(".", "");
   if (!/^\d+([.,]\d{1,2})?$/.test(s)) return null;
   const [n, d = ""] = s.split(/[.,]/);
   const v = Number(n) * 100 + Number(d.padEnd(2, "0"));

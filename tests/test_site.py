@@ -187,3 +187,30 @@ class RealSources(unittest.TestCase):
             with self.assertRaises(ValueError):
                 season.forecast()
             call.assert_not_called()
+
+
+class Scenario(unittest.TestCase):
+    def test_runoff(self):
+        p = surface(4)
+        assert runoff([10, None, 1], p)[1:] == [None, None]
+        assert (
+            runoff([12] * 5, dict(p, drain=1))[-1]
+            > runoff([12] * 5, dict(p, drain=5))[-1]
+        )
+        assert (
+            runoff([12] * 5, dict(p, sealed=0.9))[-1]
+            > runoff([12] * 5, dict(p, sealed=0.4))[-1]
+        )
+        assert weather("archive")["rows"][0]["physical"] is None
+        assert weather("archive")["rows"][0]["hours"][0]["pond"] is None
+
+    def test_portfolio(self):
+        spent, rows = allocate(
+            [
+                [dict(price=4, utility=5), dict(price=6, utility=7)],
+                [dict(price=5, utility=6)],
+            ],
+            10,
+        )
+        assert spent == 9 and len(rows) == 2
+        assert len({p["name"] for p in plan(regions, 100000000, True)["rows"]}) > 1
