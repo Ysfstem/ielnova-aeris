@@ -9,7 +9,7 @@ from .data import *
 from . import season
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-Mode = Literal["archive", "live", "sim"]
+Mode = Literal["archive", "live", "sim", "hybrid"]
 sessions = {}
 attempts = {}
 guard = threading.Lock()
@@ -144,7 +144,7 @@ class Budget(BaseModel):
 
 @app.post("/api/municipality/plan")
 def invest(body: Budget, sid=Depends(authorized)):
-    return plan(regions, body.cents, body.mode == "sim")
+    return plan(regions, body.cents, body.mode in ("sim", "hybrid"))
 
 
 app.mount("/assets", StaticFiles(directory="frontend/dist/assets", check_dir=False))

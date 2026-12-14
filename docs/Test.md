@@ -25,3 +25,7 @@ Fiziksel telefon, sesin duyulması, konum izni, gerçek 429, uzun süreli trafik
 - [ ] Jüri beş ayrı YZ istemi istiyorsa gerçek ek kayıtlar gerekli.
 - [ ] Windows, Linux ve fiziksel telefon kontrollerini tamamla.
 - [ ] Yayın için kullanıcı onayı gerekli. GitHub’a gönderim, dağıtım ve gerçek bildirim yapılmadı.
+
+## Canlı + senaryo ek kontrolleri
+
+Sürüm ekinde 22 Python, 6 TypeScript ve 88 Hava72 testi bulunur. Canlı ve karma uçlarda aynı alım zamanındaki 39 × 72 saat karşılaştırıldı. Yağış, 3 ve 72 saatlik toplam, olasılık, rüzgâr yönü, hız, hamle ve saat eşleşti. Eksik yağış, eski önbellek, çevrimdışı durum, halka kapalı puan ve rüzgâr yönü ayrıca test edildi. Tarayıcıda seçili saati koruma, hareketi açma ve kapatma, oynatma, yetkili girişi, ekip kontrolleri ve SEAS5 ile aynı ekranda örnek plan oluşturma kontrol edildi. Birleştirilmiş görünüm gerçek sel tahmini değildir.

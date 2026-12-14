@@ -26,3 +26,23 @@ export function alternatives(hours: any[], i: number) {
     .sort((a, b) => Math.abs(a.j - i) - Math.abs(b.j - i))
     .slice(0, 3);
 }
+
+// Meteorolojik yön rüzgârın geldiği yönü gösterir. Ekranda Y aşağı artar.
+export function flowVector(speed: number | null, direction: number | null) {
+  if (
+    speed == null ||
+    direction == null ||
+    !Number.isFinite(speed) ||
+    !Number.isFinite(direction) ||
+    speed <= 0 ||
+    direction < 0 ||
+    direction > 360
+  )
+    return null;
+  const angle = (direction * Math.PI) / 180;
+  return {
+    x: -Math.sin(angle),
+    y: Math.cos(angle),
+    pace: Math.min(64, 6 + speed * 1.25),
+  };
+}

@@ -37,3 +37,15 @@ test("Türkçe bütçe biçimleri", () =>
     ["1.000.000", "150.000,45", "12.34.56", "1,2,3"].map(cents),
     [100000000, 15000045, null, null],
   ));
+import { flowVector } from "../frontend/logic.ts";
+test("Rüzgâr kuzeyden güneye ve batıdan doğuya akar", () => {
+  assert.equal(flowVector(5, 0)?.y, 1);
+  assert.equal(flowVector(5, 270)?.x, 1);
+  assert.equal(flowVector(5, 90)?.x, -1);
+  assert.equal(flowVector(5, 180)?.y, -1);
+});
+test("Eksik veya durgun rüzgâr canlandırılmaz", () => {
+  for (const v of [null, 0, -1, NaN]) assert.equal(flowVector(v, 90), null);
+  assert.equal(flowVector(10, null), null);
+  assert.equal(flowVector(10, 361), null);
+});

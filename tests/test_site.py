@@ -214,3 +214,71 @@ class Scenario(unittest.TestCase):
         )
         assert spent == 9 and len(rows) == 2
         assert len({p["name"] for p in plan(regions, 100000000, True)["rows"]}) > 1
+
+
+class Hybrid(unittest.TestCase):
+    def test_preserves_forecast(self):
+        import copy
+
+        rows = copy.deepcopy(archive)
+        h = rows[19]["hourly"]
+        for k, v in dict(
+            wind_direction_10m=237,
+            wind_speed_10m=18.2,
+            wind_gusts_10m=32,
+            precipitation_probability=84,
+            precipitation=7.1,
+        ).items():
+            h[k][73] = v
+        with (
+            patch("backend.data.load", return_value=(rows, 987, False)) as loader,
+            patch("backend.data.rain", side_effect=AssertionError),
+        ):
+            original = weather("live", True)
+            d = weather("hybrid", True)
+            loader.assert_called_with("live")
+        assert (
+            d["scenario"]
+            and d["weatherSource"] == "live"
+            and d["riskSource"] == "synthetic"
+        )
+        assert d["source"] == original["source"] and d["received"] == 987
+        assert d["teams"] and not original["teams"]
+        for r, o in zip(d["rows"], original["rows"]):
+            for k in ["cell", "same", "past", "future", "missing"]:
+                assert r[k] == o[k]
+            for a, b in zip(r["hours"], o["hours"]):
+                for k in [
+                    "rain",
+                    "wind",
+                    "direction",
+                    "gust",
+                    "prob",
+                    "rain3",
+                    "rain72",
+                    "t",
+                ]:
+                    assert a[k] == b[k]
+                assert a["score"] is not None and b["score"] is None
+
+    def test_stale_and_missing(self):
+        import copy
+
+        rows = copy.deepcopy(archive)
+        rows[0]["hourly"]["precipitation"][73] = None
+        rows[1] = {"error": "Geçersiz"}
+        for stale in [True, False]:
+            with patch("backend.data.load", return_value=(rows, 123, stale)):
+                d = weather("hybrid", True)
+            for r in d["rows"] if stale else d["rows"][:2]:
+                assert all(h["score"] is None and h["pond"] is None for h in r["hours"])
+
+    def test_hybrid_offline(self):
+        with patch.dict(os.environ, OFFLINE="1"):
+            assert client.get("/api/weather?mode=hybrid").status_code == 503
+
+    def test_no_public_scores(self):
+        with patch("backend.data.load", return_value=(archive, 123, False)):
+            d = client.get("/api/weather?mode=hybrid").json()
+            assert "score" not in d["rows"][0]["hours"][0]
+            assert "teams" not in d

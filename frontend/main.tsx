@@ -1,3 +1,4 @@
+import { useWeatherMotion } from "./WeatherMotion";
 import { Fleet, Watershed, useJourney } from "./Scene";
 import { useEffect, useState as state, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -71,6 +72,7 @@ function Grid({ rows }: any) {
   );
 }
 function MapView({
+  motion,
   journey,
   finish,
   regions,
@@ -154,7 +156,7 @@ function MapView({
         );
       },
     }).addTo(g);
-    if (!journey) m.panTo([r.lat, r.lon], { animate: false });
+
     const label = (x, y, name, cls) =>
       L.marker([x, y], {
         interactive: false,
@@ -239,7 +241,23 @@ function MapView({
       g.remove();
     };
   }, [selected, data, index, layer, teams, plan, admin, journey]);
+  useEffect(() => {
+    const point = regions[selected];
+    if (!journey)
+      map.current.panTo([point.lat, point.lon], {
+        animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+        duration: 0.35,
+      });
+  }, [selected, regions, journey, admin]);
   useJourney(map, journey, regions, finish);
+  useWeatherMotion(
+    map,
+    regions,
+    data.rows,
+    index,
+    motion && data.status !== "Eski veri",
+    admin,
+  );
   return <div ref={div} className="map" />;
 }
 function Plot({ hours, index, admin, pick, risk }: any) {
@@ -463,7 +481,20 @@ function App() {
     [geo, G] = state(""),
     [tick, Z] = state(0),
     [event, V] = state("Su baskını");
-  const sim = mode === "sim";
+  const hybrid = mode === "hybrid",
+    live = mode === "live" || hybrid,
+    sim = mode === "sim" || hybrid;
+  const [motion, setMotion] = state(
+    () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  function switchMode(next: string) {
+    const paired = live && (next === "live" || next === "hybrid");
+    D(null);
+    M(next);
+    P(null);
+    Lay(next === "sim" || next === "hybrid" ? "Risk" : "Yağış");
+    if (!paired) X(0);
+  }
   const [custom, setCustom] = state<any[]>(null),
     [journey, travel] = state<any>(null),
     [auto, play] = state(false),
@@ -591,13 +622,12 @@ function App() {
           }
         }
       });
-    const timer =
-      mode === "live"
-        ? setTimeout(
-            () => Z((t) => t + 1),
-            Math.min(900000, 3600000 - (Date.now() % 3600000) + 1000),
-          )
-        : 0;
+    const timer = live
+      ? setTimeout(
+          () => Z((t) => t + 1),
+          Math.min(900000, 3600000 - (Date.now() % 3600000) + 1000),
+        )
+      : 0;
     return () => {
       ok = false;
       clearTimeout(timer);
@@ -697,7 +727,12 @@ function App() {
   plan?.rows.forEach(
     (p) => (totals[p.name] = (totals[p.name] || 0) + p.price / 100),
   );
-  const modes = { live: "Canlı", archive: "Arşiv", sim: "Senaryo" };
+  const modes = {
+    live: "Canlı",
+    hybrid: "Canlı + senaryo",
+    archive: "Arşiv",
+    sim: "Senaryo",
+  };
   return (
     <div className={admin ? "dark" : ""}>
       <header>
@@ -747,13 +782,7 @@ function App() {
               aria-label="Veri modu"
               disabled={!mode}
               value={mode}
-              onChange={(e) => {
-                D(null);
-                M(e.target.value);
-                P(null);
-                Lay(e.target.value === "sim" ? "Risk" : "Yağış");
-                X(0);
-              }}
+              onChange={(e) => switchMode(e.target.value)}
             >
               {Object.entries(modes).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -871,6 +900,29 @@ function App() {
             </nav>
           )}
         </div>
+        {live && (
+          <div className="live-tools">
+            <div>
+              <strong>
+                {data?.status === "Eski veri"
+                  ? "Eski tahmin"
+                  : "Open-Meteo · Saatlik tahmin"}
+              </strong>
+              <p>
+                {hybrid
+                  ? "Yağış ve rüzgâr modelden. Risk, zemin, ekipler ve maliyetler simülasyon."
+                  : "Canlı hava değerlerini koruyarak örnek sel ve müdahale senaryosunu inceleyebilirsin."}
+              </p>
+            </div>
+            <button
+              className={hybrid ? "on" : "primary"}
+              aria-pressed={hybrid}
+              onClick={() => switchMode(hybrid ? "live" : "hybrid")}
+            >
+              {hybrid ? "Yalnız canlı veriye dön" : "Canlı veriye senaryo ekle"}
+            </button>
+          </div>
+        )}
         {sim && <div className="banner">{simText}</div>}
         {error && !login && (
           <section role="alert">
@@ -903,10 +955,43 @@ function App() {
                 )}
               </>
             )}
+            <div className="map-controls">
+              <div>
+                <strong>{when(h.t)} TSİ</strong>{" "}
+                <small>
+                  {mode === "sim"
+                    ? "Örnek hava"
+                    : data.status === "Eski veri"
+                      ? "Eski veri"
+                      : "Open-Meteo"}{" "}
+                  · Oklar rüzgârın gidişini, halkalar yağışı gösterir.
+                </small>
+              </div>
+              <div>
+                <button
+                  className={motion ? "on" : ""}
+                  aria-pressed={motion}
+                  disabled={data.status === "Eski veri"}
+                  onClick={() => setMotion(!motion)}
+                >
+                  {motion ? "Akışı kapat" : "Akışı aç"}
+                </button>
+                {!invest && (
+                  <button
+                    className="on"
+                    disabled={!!journey || data.status === "Eski veri"}
+                    onClick={() => play(!auto)}
+                  >
+                    {auto ? "Ⅱ Durdur" : "▶ 72 saati oynat"}
+                  </button>
+                )}
+              </div>
+            </div>
             <div className="workspace">
               <section className="atlas">
                 <MapView
                   {...{
+                    motion,
                     journey,
                     finish,
                     regions,
@@ -1009,7 +1094,7 @@ function App() {
                 {invest ? (
                   <>
                     <h3>Üç aylık yağış</h3>
-                    {mode === "live" ? (
+                    {live ? (
                       <Season />
                     ) : (
                       <>
@@ -1069,11 +1154,13 @@ function App() {
                         onClick={() => {
                           D(null);
                           P(null);
-                          M("sim");
+                          M(live ? "hybrid" : "sim");
                           Lay("Risk");
                         }}
                       >
-                        Senaryoda planla
+                        {live
+                          ? "Canlı tahminle senaryoda planla"
+                          : "Senaryoda planla"}
                       </button>
                     )}
                     {plan && (
@@ -1106,35 +1193,31 @@ function App() {
                       className="risk"
                       style={{ borderColor: colors[h.level] }}
                     >
-                      <small>SEL RİSKİ</small>
+                      <small>
+                        {sim ? "SEL RİSKİ · SİMÜLASYON" : "SEL RİSKİ"}
+                      </small>
                       <h3>
                         {levels[h.level]}{" "}
                         {admin && h.score != null && " · " + h.score + "/100"}
                       </h3>
                       <p>
                         {row.error ||
-                          (sim
-                            ? admin
-                              ? h.why?.join(" · ")
-                              : "Yağış birikimi ve örnek arazi koşulları"
-                            : "Yerel su birikimi ve geçirimsizlik doğrulanmadı.")}
+                          (hybrid && h.level === 5
+                            ? "Yağış serisi eksik veya eski. Senaryo puanı üretilmedi."
+                            : sim
+                              ? admin
+                                ? h.why?.join(" · ")
+                                : "Yağış birikimi ve örnek arazi koşulları"
+                              : "Yerel su birikimi ve geçirimsizlik doğrulanmadı.")}
                       </p>
                     </div>
-                    {sim && row.physical && (
+                    {sim && row.physical && h.pond != null && (
                       <>
                         <Watershed
                           physical={row.physical}
                           color={colors[h.level]}
                           h={h}
                         />
-                        <button
-                          className="on"
-                          disabled={!!journey}
-                          onClick={() => play(!auto)}
-                        >
-                          {auto ? "Ⅱ Durdur" : "▶ 72 saati oynat"}
-                        </button>{" "}
-                        <small>{when(h.t)} TSİ</small>
                       </>
                     )}
                     <div className="flex justify-between gap-2">
@@ -1156,7 +1239,7 @@ function App() {
                       <b>{h.rain3 ?? "—"} mm</b> · 72 saatte{" "}
                       <b>{h.rain72 ?? "—"} mm</b>
                     </p>
-                    {mode === "live" && (
+                    {live && (
                       <p>
                         Rüzgâr yönü {h.direction ?? "—"}° · Hamle{" "}
                         {h.gust ?? "—"} km/sa
@@ -1202,17 +1285,18 @@ function App() {
                               AFAD rehberi ↗
                             </a>
                           </p>
-                          {!sim &&
+                          {mode !== "sim" &&
                             lessRain.map((a) => (
                               <button key={a.j} onClick={() => X(a.j)}>
                                 Daha az yağış · {when(a.t)} · {a.rain} mm
                               </button>
                             ))}
-                          {alternatives(row.hours, index).map((a) => (
-                            <button key={a.j} onClick={() => X(a.j)}>
-                              Daha düşük risk · {when(a.t)}
-                            </button>
-                          ))}
+                          {!hybrid &&
+                            alternatives(row.hours, index).map((a) => (
+                              <button key={a.j} onClick={() => X(a.j)}>
+                                Daha düşük risk · {when(a.t)}
+                              </button>
+                            ))}
                         </>
                       )}
                     </details>
@@ -1363,7 +1447,12 @@ function App() {
                     value={index}
                     onChange={(e) => X(+e.target.value)}
                   />
-                  {sim && <small>{simText}</small>}
+                  {sim && (
+                    <small>
+                      {hybrid ? "Yağış · Open-Meteo / Sel riski · " : ""}
+                      {simText}
+                    </small>
+                  )}
                   <div className="plots">
                     {[false, true].map((r) => (
                       <Plot
@@ -1496,7 +1585,7 @@ function App() {
             )}
             <section>
               <strong>
-                {sim ? (
+                {mode === "sim" ? (
                   data.source
                 ) : (
                   <a href="https://open-meteo.com/en/docs">{data.source} ↗</a>
@@ -1511,7 +1600,7 @@ function App() {
                 </p>
               )}
               <p>
-                {sim
+                {mode === "sim"
                   ? "Sabit örnek girdiler"
                   : "Model çıktısı · MGM istasyon ölçümü değildir"}{" "}
                 · {reg.lat}° K, {reg.lon}° D ·{" "}

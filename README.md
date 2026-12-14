@@ -39,3 +39,12 @@ Her yerel sunucu kendi veritabanındaki parolayı kullanır. Başlatma terminali
 2. Yerel yönetimler için giriş yapın. Acil durum ekranında ekip kodu ve türü girin. Başlangıç ilçesini seçin ya da rastgele bırakın. Kişisel bilgi girmeyin. **Ekip ekle** ile kaydedin.
 3. Haritada hedef ilçeyi seçip **Hareketi başlat** düğmesine basın. Gösterim kuş uçuşu animasyondur. Gerçek rota, süre veya sevk yoktur. Varınca ekip görevde olur. Yeniden kullanmak için durumunu uygun yapın. Liste bu sekmede oturum boyunca tutulur, yenileme veya çıkışta sıfırlanır. Sekme veya mod değişikliği devam eden hareketi iptal eder.
 4. Yatırımda 1.000.000,50 gibi Türkçe biçimli tutar girebilirsiniz. İlk sunumdaki kaldırım örneği önceki sürüme aittir. Güncel yöntem ve sınırlar docs/Model.md sonundadır.
+
+## Canlı veriye senaryo ekleme
+
+**Canlı** görünümünde **Canlı veriye senaryo ekle** düğmesiyle seçili ilçeyi ve saat adımını koruyarak **Canlı + senaryo** görünümüne geçin. Tekrar saf hava verisine geçmek için **Yalnız canlı veriye dön** düğmesini kullanın. Çevrimdışı kullanım için ayrı Arşiv ve Senaryo seçenekleri vardır.
+
+- Yağış, olasılık, rüzgâr, hamle, referans zamanı ve 72 saatlik model serisi aynı Open-Meteo sorgusundan gelir. Mevsimlik sekme ECMWF SEAS5 sorgusunu korur.
+- Örnek zemin, drenaj ve geçirimsizlik parametreleri canlı yağış serisiyle birleştirilir. Birikim ve puan simülasyondur. Ekipler, maliyetler ve yatırım dağılımı da sentetiktir. Bu sonuçlar kalibre edilmemiştir ve otomatik alarm üretmez. Örnek yatırım hesabı 72 saatlik seriyi mevsime uzatmaz.
+- Haritadaki oklar rüzgârın gittiği yöne hareket eder. Renkli halkalar yalnız yağış olan örnek noktalarda genişler. Ok hızı ve halka boyutu görselleştirme amaçlıdır. Radar veya taşkın sınırı gösterilmez. Hareketi azaltma tercihi varsa harita akışı başlangıçta kapalıdır. Akış ve 72 saatlik oynatma bağımsızdır.
+- API için mode=hybrid seçeneği weather, risk, municipality/operations ve municipality/plan uçlarında desteklenir. mode=live sentetik veri içermez. Eski kayıtta ya da yağış serisi eksikse etkilenen saatlerde örnek sel puanı gösterilmez. Bağlantı hatasında örnek yağışa geçilmez.

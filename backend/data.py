@@ -76,8 +76,10 @@ def load(mode):
 
 
 def weather(mode, admin=False):
-    rows, at, stale = load(mode)
+    hybrid = mode == "hybrid"
+    rows, at, stale = load("live" if hybrid else mode)
     sim = mode == "sim"
+    scenario = sim or hybrid
     ref = next(w["hourly"]["time"][72] for w in rows if "hourly" in w)
     result = []
     for i, w in enumerate(rows):
@@ -103,11 +105,11 @@ def weather(mode, admin=False):
                 and v.get("modelPoint") == w["modelPoint"]
             ]
         )
-        physical = surface(i) if sim else None
-        pond = runoff(series, physical) if sim else [None] * 145
+        physical = surface(i) if scenario and not stale and not w.get("error") else None
+        pond = runoff(series, physical) if physical else [None] * 145
         hours = []
         for j in range(73, 145):
-            score, why = risk(series, j, terrain(i) if sim else None, pond[j])
+            score, why = risk(series, j, terrain(i) if physical else None, pond[j])
             d = dict(
                 t=ref + (j - 72) * 3600,
                 rain=series[j],
@@ -147,11 +149,22 @@ def weather(mode, admin=False):
         ref=ref,
         received=at,
         scope="İstanbul · yaklaşık ilçe noktaları",
-        scenario=sim,
+        scenario=scenario,
+        mode=mode,
+        simulationLabel=SIM if scenario else None,
+        weatherSource="synthetic"
+        if sim
+        else ("archive" if mode == "archive" else "live"),
+        riskSource="synthetic" if scenario and not stale else None,
         source=SIM if sim else "Open-Meteo · Hava72 V3",
         status="Eski veri"
         if stale
-        else {"sim": "Senaryo", "archive": "Arşiv", "live": "Canlı"}[mode],
+        else {
+            "sim": "Senaryo",
+            "archive": "Arşiv",
+            "live": "Canlı",
+            "hybrid": "Canlı + senaryo",
+        }[mode],
     )
     if admin:
         out.update(
@@ -171,7 +184,7 @@ def weather(mode, admin=False):
                 )
                 for j, s in enumerate(["Uygun", "Görevde", "Hizmet dışı"])
             ]
-            if sim
+            if scenario
             else [],
         )
     return out
