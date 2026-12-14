@@ -1,0 +1,12 @@
+{
+ "source":"AERİS sabit eğitim örneği, saha kalibrasyonu yok",
+ "required":["P3","P72","D","A","G"],
+ "limits":[30,100,1,1,1],
+ "weights":[0.4,0.2,0.4],
+ "classes":{"Dere":[0.5,0.3,0.2],"Yapı":[0.2,0.3,0.5],"Karma":[0.3333333333333333,0.3333333333333333,0.3333333333333333]},
+ "thresholds":[20,40,60,80],
+ "priority":[0.5,0.25,0.25],
+ "populationMax":1100000,
+ "projects":[["Drenaj iyileştirmesi","m",2000,100,"Mühendislik incelemesi","Tahliye",0.95],["Sünger park","m²",850,200,"Alan uygunluğu","Su tutma",0.8],["Yeşil çatı","m²",1500,100,"Statik uygunluk","Akışı geciktirme",0.72],["Geçirgen kaldırım","m²",600,150,"Alan uygunluğu","Sızma",0.5]],
+ "priceDate":"2026-12-14"
+}

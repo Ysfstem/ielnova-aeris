@@ -1,0 +1,7 @@
+.venv/
+*.db*
+.env
+node_modules/
+__pycache__/
+frontend/dist/
+.ruff_cache/

@@ -1,1 +1,28 @@
-# AERİS
+# AERİS | Afet Erken Risk ve İklim Sistemi
+
+Tahminden aksiyona: İklime dirençli şehirlerin karar merkezi.
+
+İklime Dirençli Şehirler • İstanbul öğrenci prototipi
+
+## Başlangıç
+
+ZIP’i açın. baslat.py ile aynı dizinde macOS ve Linux için `python3 baslat.py`, Windows için `py baslat.py` çalıştırın. İlk kurulumda internet, npm, Node.js 22.18+ ve Python 3.12 önerilir. macOS üzerinde Node 26.15.0 ve Python 3.12.16 ile denendi. Birden fazla Python varsa `python3.12 baslat.py` kullanın. Kilitler requirements.txt ve frontend/package-lock.json içinde. Yerel ortam .venv altında kurulur.
+
+İlk açılışta terminalde 10–256 karakterlik belediye parolası belirleyin. Yazarken ekranda görünmez. Alternatif olarak ilk açılıştan önce AERIS_PASSWORD ortam değişkenini tanımlayın. .env.example yalnızca örnektir. Sonraki çalıştırmalarda kayıtlı özet kullanılır. http://127.0.0.1:8000 adresini açın. Port doluysa bu uygulamaya ait önceki terminali Ctrl+C ile durdurun. Çevrimdışı yeniden açmak için `python3 baslat.py --offline` veya `py baslat.py --offline` kullanın. Bu seçenek dış hava sorgusunu da kapatır.
+
+Geliştirme için sunucu açıkken frontend dizininde `npm run dev` çalıştırın. Vite /api isteklerini 8000 portuna iletir. Demo tek süreçlidir. SQLite dosyasını yalnızca sunucu açar. HTTPS’te Secure, her oturumda HttpOnly ve SameSite Strict kullanılır. Oturum bir saat sürer. Yeniden başlatma oturumları sonlandırır. Parola özeti rastgele tuzlu PBKDF2-SHA256 ile 600.000 yinelemede oluşturulur. Beş başarısız deneme beş dakika sınırı getirir. POST istekleri özel X-Aeris başlığı gerektirir ve çapraz site istekleri engellenir. Üretim dağıtımı kapsam dışıdır.
+
+## Problem, kullanıcılar ve kabul ölçütleri
+
+Bir yolcu, bir koordinatör ve bir planlamacı aynı sağanağa farklı zaman ölçeklerinde bakıyor. AERİS, ortak noktalar üzerinden üç kararı destekler.
+
+1. Vatandaş olarak gideceğim ilçeyi ve saati seçip ulaşım biçimime uygun bilgiyi ve karşılaştırılabilir diğer saatleri görmek istiyorum. **K1** Fatih’te saat değişince grafik, tarih ve kart birlikte değişir. Senaryoda 15 Aralık seçildiğinde yalnız daha düşük göstergeye sahip saatler listelenir. Kayabaşı araması Başakşehir tahminine bağlanır.
+2. Belediye koordinatörü olarak riskin nedenlerini, kaynakların durumunu ve hangi bölgelerin öncelikli olduğunu görmek istiyorum. **K2** Kadıköy seçimi girişte korunur. Senaryoda iki ana katkı, kaynak filtresi, sıralama ve elle tetiklenen test alarmı görünür. Gerçek ekip sevki yoktur.
+3. Belediye planlamacısı olarak girdiğim bütçenin hangi bölgede hangi yatırıma ayrılacağını ve bunun gerekçesini görmek istiyorum. **K3** Mevsimsel risk ve yatırım ekranında senaryo için 1.000.000 TL girildiğinde kullanılan ve kalan toplamı bütçeye eşittir. Sıfır geçerlidir. Gerçek modda doğrulanmış proje yoksa bütçe korunur.
+
+## Dosyalar
+
+- docs/Model.md hesaplama, veri sözlüğü ve lisans notlarını içerir.
+- docs/Temizleme.md, docs/Test.md, docs/Juri.md, docs/Prompt-Book.md ve docs/AERIS.pdf teslim belgeleridir.
+- veri altındaki üç açıklama ve moduller/hava72/README.md özgün kaynak notlarıdır.
+- Giriş yapmadan arşivi inceleyin. Saatlik puan, ekip ve yatırım gösterimi için özellikle Senaryo seçin. Bu sistem resmî uyarı vermez.
