@@ -109,3 +109,14 @@ class Site(unittest.TestCase):
             "score"
             not in client.get("/api/risk?mode=sim").json()["rows"][0]["hours"][0]
         )
+
+class Geography(unittest.TestCase):
+    def test_coverage(self):
+        boundaries=json.loads(Path('frontend/districts.json').read_text(encoding='utf8'))
+        assert {f['properties']['name'] for f in boundaries['features']}==set(pop)==set(layers)
+        assert len(boundaries['features'])==39
+        for r in regions:
+            g=r['geo']
+            assert 0<=g['riverM']<50000 and g['slope']>=0
+            assert 0<=sum(g[k] for k in ('vegetation','water','built'))<=100.2
+        assert not layers['Şile']['inside']

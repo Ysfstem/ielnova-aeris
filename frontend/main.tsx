@@ -14,6 +14,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import districts from "./districts.json";
 import land from "./land.json";
 import { alarm, alternatives, cents } from "./logic.ts";
 import "./style.css";
@@ -93,7 +94,9 @@ function MapView({
     L.control
       .attribution({ prefix: false })
       .addTo(m)
-      .addAttribution("Natural Earth · Hava72");
+      .addAttribution(
+        'Natural Earth · Hava72 · <a href="https://www.geoboundaries.org/">geoBoundaries 2021</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
+      );
     L.geoJSON(land as any, {
       style: {
         fillColor: admin ? "#253d50" : "#eff3e7",
@@ -113,6 +116,23 @@ function MapView({
     const m = map.current,
       g = L.layerGroup().addTo(m);
     const r = regions[selected];
+    L.geoJSON(districts as any, {
+      style: (f) => ({
+        color:
+          f.properties.name === r.name
+            ? "#008c81"
+            : admin
+              ? "#809eb8"
+              : "#8a9da3",
+        weight: f.properties.name === r.name ? 2 : 1,
+        fillOpacity: f.properties.name === r.name ? 0.1 : 0,
+      }),
+      onEachFeature: (f, p) => {
+        p.on("click", () =>
+          select(regions.findIndex((a) => a.name === f.properties.name)),
+        );
+      },
+    }).addTo(g);
     m.panTo([r.lat, r.lon], { animate: false });
     const label = (x, y, name, cls) =>
       L.marker([x, y], {
@@ -133,6 +153,11 @@ function MapView({
         value = {
           Yağış: h.rain,
           Yoğunluk: p.density,
+          "Bitki örtüsü": p.geo?.vegetation,
+          Yapılaşma: p.geo?.built,
+          "Akarsu mesafesi": p.geo?.riverM,
+          "Yüzey eğimi": p.geo?.slope,
+          Rakım: p.geo?.elevation,
           Rüzgâr: h.direction == null ? null : h.direction + "°",
           "Geçmiş olaylar": data.events?.some((e) => e.ilce === p.name)
             ? "◆"
@@ -283,6 +308,41 @@ function Ranking({ rows, title }: any) {
         "Veri yok"
       )}
     </section>
+  );
+}
+function Geography({ reg }: any) {
+  const g = reg.geo;
+  if (!g) return <p>Bu koordinat için kayıt yok.</p>;
+  return (
+    <details className="geography">
+      <summary>
+        Yerel veriler · {g.elevation} m rakım · {g.riverM} m akarsu mesafesi
+      </summary>
+      <p>
+        Statik kaynaklar · {reg.lat}° K, {reg.lon}° D örnek noktası. İlçe
+        ortalaması değildir.
+      </p>
+      <p>
+        <a href="https://registry.opendata.aws/copernicus-dem/">
+          Copernicus GLO-30 ↗
+        </a>{" "}
+        · Yüzey eğimi %{g.slope}. Bina ve ağaçlar etkileyebilir.
+      </p>
+      <p>
+        <a href="https://www.hydrosheds.org/products/hydrorivers">
+          HydroRIVERS v1 ↗
+        </a>{" "}
+        · En yakın kayıtlı akarsu hattı. Küçük ve kapalı dereler eksik olabilir.
+      </p>
+      <p>
+        <a href="https://esa-worldcover.org/en/data-access">
+          ESA WorldCover 2021 ↗
+        </a>{" "}
+        · 500 m çevrede bitki örtüsü %{g.vegetation}, yapılaşma %{g.built}, su %
+        {g.water}. Tarım bitki örtüsüne dahildir. Bu oranlar park alanı veya
+        geçirimsizlik ölçmez.
+      </p>
+    </details>
   );
 }
 function App() {
@@ -695,6 +755,11 @@ function App() {
                           Yağış: "mm",
                           Rüzgâr: "derece",
                           Yoğunluk: "kişi/km²",
+                          "Bitki örtüsü": "% · ESA 2021 · 500 m",
+                          Yapılaşma: "% · ESA 2021 · 500 m",
+                          "Akarsu mesafesi": "m · HydroRIVERS v1",
+                          "Yüzey eğimi": "% · GLO-30",
+                          Rakım: "m · GLO-30",
                           "Geçmiş olaylar": "◆ tarihsel örnek",
                           Ekipler: "kaynak sayısı",
                           Yatırım: "₺ seçilen paket",
@@ -722,6 +787,13 @@ function App() {
                 <h2>{area || reg.name}</h2>
                 {area && <p>{reg.name} · İlçe düzeyi tahmin</p>}
                 <small>{geo || when(h.t) + " TSİ"}</small>
+                {reg.geo?.inside === false && (
+                  <p role="note">
+                    Örnek nokta 2021 sınırının dışında. İlçeyi temsil
+                    etmeyebilir.
+                  </p>
+                )}
+                <Geography reg={reg} />
                 {invest ? (
                   <>
                     <h3>Üç aylık yağış</h3>
@@ -791,7 +863,7 @@ function App() {
                             ? admin
                               ? h.why?.join(" · ")
                               : "Yağış birikimi ve örnek arazi koşulları"
-                            : "Dere yakınlığı, alçak alan ve geçirimsizlik verileri eksik.")}
+                            : "Yerel su birikimi ve geçirimsizlik doğrulanmadı.")}
                       </p>
                     </div>
                     <div className="flex justify-between gap-2">
@@ -874,6 +946,11 @@ function App() {
                   "Yağış",
                   "Rüzgâr",
                   "Yoğunluk",
+                  "Bitki örtüsü",
+                  "Yapılaşma",
+                  "Akarsu mesafesi",
+                  "Yüzey eğimi",
+                  "Rakım",
                   "Yeşil alan",
                   "Ekipler",
                   "Geçmiş olaylar",

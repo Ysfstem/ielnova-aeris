@@ -10,9 +10,11 @@ def table(name):
 
 points = json.loads(Path("moduller/hava72/points.json").read_text(encoding="utf8"))
 pop = {r["ilce"]: r for r in table("ilce_2025")}
+layers = json.loads(Path("backend/layers.json").read_text(encoding="utf8"))
 regions = [
     dict(
         name=n,
+        geo=layers[n] if (layers[n]["lat"], layers[n]["lon"]) == (x, y) else None,
         lat=x,
         lon=y,
         pop=int(pop[n]["nufus_2025"]),
