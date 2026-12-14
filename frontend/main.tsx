@@ -575,7 +575,7 @@ function App() {
   }
   useEffect(() => {
     api("health")
-      .then((d) => M((prev) => prev || (d.offline ? "archive" : "live")))
+      .then((d) => switchMode(d.offline ? "archive" : "hybrid"))
       .catch(() => E("Sunucuya ulaşılamadı."));
     api("regions")
       .then(R)

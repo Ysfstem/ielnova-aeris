@@ -29,7 +29,7 @@ Bir yolcu, bir koordinatör ve bir planlamacı aynı sağanağa farklı zaman ö
 
 ## Güncel veri bağlantıları
 
-Normal açılışta Canlı, çevrimdışı açılışta Arşiv seçilir. Yerel veriler bölümünde 39 örnek noktanın statik coğrafi ölçümleri bulunur. Canlı yatırım sekmesinde ECMWF SEAS5 aylık model verileri kullanılır. [Kaynak, kapsam, lisans ve yeniden üretim](docs/Kaynaklar.md) bilgileri ilk teslimdeki Model.md ve sunumun veri kapsamını günceller. Gerçek sel puanı kalibrasyon ve eksik fiziksel girdiler nedeniyle kapalıdır.
+Normal açılışta **Canlı + senaryo**, çevrimdışı açılışta Arşiv seçilir. Yerel veriler bölümünde 39 örnek noktanın statik coğrafi ölçümleri bulunur. Canlı yatırım sekmesinde ECMWF SEAS5 aylık model verileri kullanılır. [Kaynak, kapsam, lisans ve yeniden üretim](docs/Kaynaklar.md) bilgileri ilk teslimdeki Model.md ve sunumun veri kapsamını günceller. Gerçek sel puanı kalibrasyon ve eksik fiziksel girdiler nedeniyle kapalıdır.
 
 ## Ekip ve su birikimi demosu
 
