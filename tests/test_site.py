@@ -110,13 +110,80 @@ class Site(unittest.TestCase):
             not in client.get("/api/risk?mode=sim").json()["rows"][0]["hours"][0]
         )
 
+
 class Geography(unittest.TestCase):
     def test_coverage(self):
-        boundaries=json.loads(Path('frontend/districts.json').read_text(encoding='utf8'))
-        assert {f['properties']['name'] for f in boundaries['features']}==set(pop)==set(layers)
-        assert len(boundaries['features'])==39
+        boundaries = json.loads(
+            Path("frontend/districts.json").read_text(encoding="utf8")
+        )
+        assert (
+            {f["properties"]["name"] for f in boundaries["features"]}
+            == set(pop)
+            == set(layers)
+        )
+        assert len(boundaries["features"]) == 39
         for r in regions:
-            g=r['geo']
-            assert 0<=g['riverM']<50000 and g['slope']>=0
-            assert 0<=sum(g[k] for k in ('vegetation','water','built'))<=100.2
-        assert not layers['Şile']['inside']
+            g = r["geo"]
+            assert 0 <= g["riverM"] < 50000 and g["slope"] >= 0
+            assert 0 <= sum(g[k] for k in ("vegetation", "water", "built")) <= 100.2
+        assert not layers["Şile"]["inside"]
+
+
+class RealSources(unittest.TestCase):
+    def test_live_never_uses_scenario(self):
+        import copy
+
+        rows = copy.deepcopy(archive)
+        rows[0]["hourly"]["precipitation"][73] = None
+        rows[1] = {"error": "Nokta geçersiz"}
+        with (
+            patch("backend.data.load", return_value=(rows, 123, True)),
+            patch("backend.data.rain", side_effect=AssertionError),
+            patch("backend.data.terrain", side_effect=AssertionError),
+        ):
+            d = weather("live", True)
+        assert d["status"] == "Eski veri" and not d["scenario"] and not d["teams"]
+        assert d["rows"][0]["future"] is None
+        h = d["rows"][0]["hours"][0]
+        assert all(
+            h[key] is None
+            for key in ["rain", "rain3", "rain72", "gust", "wind", "prob", "score"]
+        )
+        assert all(
+            h["score"] is None and h["rain"] is None for h in d["rows"][1]["hours"]
+        )
+
+    def test_rolling_totals(self):
+        d = weather("archive")
+        for i, row in enumerate(d["rows"]):
+            series = archive[i]["hourly"]["precipitation"]
+            for j, h in enumerate(row["hours"], 73):
+                assert h["rain3"] == round(sum(series[j - 2 : j + 1]), 2)
+                assert h["rain72"] == round(sum(series[j - 71 : j + 1]), 2)
+
+    def test_season(self):
+        now = 1797251585
+        days = season.months(now)
+        assert days == ["2026-12-01", "2027-01-01", "2027-02-01"]
+        payload = dict(
+            latitude=41,
+            longitude=29,
+            monthly_units=dict(time="iso8601", precipitation_mean="mm"),
+            monthly=dict(time=days, precipitation_mean=[0, None, 42]),
+        )
+        parsed = season.parse(payload, now)
+        assert [r["mm"] for r in parsed["rows"]] == [0, None, 42]
+        assert parsed["missing"] == days[1:2] and not parsed["scenario"]
+        payload["monthly_units"]["precipitation_mean"] = "cm"
+        with self.assertRaises(ValueError):
+            season.parse(payload, now)
+
+    def test_season_offline(self):
+        assert client.get("/api/municipality/season").status_code == 401
+        with (
+            patch.dict(os.environ, OFFLINE="1"),
+            patch("backend.season.httpx.get") as call,
+        ):
+            with self.assertRaises(ValueError):
+                season.forecast()
+            call.assert_not_called()

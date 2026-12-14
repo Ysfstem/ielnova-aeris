@@ -26,3 +26,7 @@ Bir yolcu, bir koordinatör ve bir planlamacı aynı sağanağa farklı zaman ö
 - docs/Temizleme.md, docs/Test.md, docs/Juri.md, docs/Prompt-Book.md ve docs/AERIS.pdf teslim belgeleridir.
 - veri altındaki üç açıklama ve moduller/hava72/README.md özgün kaynak notlarıdır.
 - Giriş yapmadan arşivi inceleyin. Saatlik puan, ekip ve yatırım gösterimi için özellikle Senaryo seçin. Bu sistem resmî uyarı vermez.
+
+## Güncel veri bağlantıları
+
+Normal açılışta Canlı, çevrimdışı açılışta Arşiv seçilir. Yerel veriler bölümünde 39 örnek noktanın statik coğrafi ölçümleri bulunur. Canlı yatırım sekmesinde ECMWF SEAS5 aylık model verileri kullanılır. [Kaynak, kapsam, lisans ve yeniden üretim](docs/Kaynaklar.md) bilgileri ilk teslimdeki Model.md ve sunumun veri kapsamını günceller. Gerçek sel puanı kalibrasyon ve eksik fiziksel girdiler nedeniyle kapalıdır.

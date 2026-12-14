@@ -167,7 +167,14 @@ function MapView({
         }[layer];
         color = value == null ? "#788598" : "#087eb4";
       }
-      const size = value === "" || value == null ? 16 : 36;
+      if (layer === "Yağış" && value != null)
+        color = value === 0 ? "#607d8b" : "#006fa8";
+      const size =
+        value === "" || value == null
+          ? 16
+          : layer === "Yağış" && value === 0
+            ? 19
+            : 36;
       const marker = L.marker([p.lat, p.lon], {
         title: p.name,
         zIndexOffset: active ? 1500 : 0,
@@ -345,9 +352,60 @@ function Geography({ reg }: any) {
     </details>
   );
 }
+function Season() {
+  const [info, setInfo] = state<any>(null);
+  useEffect(() => {
+    let mounted = true;
+    async function refresh() {
+      try {
+        const response = await api("municipality/season");
+        if (mounted) setInfo(response);
+      } catch {
+        if (mounted) setInfo({ error: true });
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 900000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, []);
+  if (!info) return <p>Mevsimlik model sorgulanıyor…</p>;
+  if (info.error)
+    return (
+      <p role="alert">
+        Mevsimlik tahmin alınamadı. Eksik değerler tamamlanmadı.
+      </p>
+    );
+  return (
+    <>
+      <p>
+        <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">
+          {info.source} ↗
+        </a>{" "}
+        · İstanbul için tek model hücresi (
+        {info.cell.map((v) => v.toFixed(2)).join(", ")}). İlçe tahmini değildir.
+      </p>
+      <Grid
+        rows={info.rows.map((r) => [
+          new Date(r.date).toLocaleDateString("tr-TR", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }),
+          r.mm == null ? "Veri yok" : r.mm + " mm",
+        ])}
+      />
+      <small>
+        Aylık yağış · topluluk ortalaması · Alım {when(info.received)} TSİ
+      </small>
+    </>
+  );
+}
 function App() {
   const [regions, R] = state<any[]>([]),
-    [mode, M] = state("archive"),
+    [mode, M] = state(""),
     [admin, A] = state(false),
     [login, B] = state(false),
     [invest, I] = state(false),
@@ -358,7 +416,7 @@ function App() {
     [index, X] = state(0),
     [trip, T] = state(0),
     [query, Q] = state(""),
-    [layer, Lay] = state("Risk"),
+    [layer, Lay] = state("Yağış"),
     [filter, K] = state("Tümü"),
     [budget, U] = state("1000000"),
     [plan, P] = state<any>(),
@@ -386,11 +444,15 @@ function App() {
     }
   }
   useEffect(() => {
+    api("health")
+      .then((d) => M((prev) => prev || (d.offline ? "archive" : "live")))
+      .catch(() => E("Sunucuya ulaşılamadı."));
     api("regions")
       .then(R)
       .catch((e) => E(e.message));
   }, []);
   useEffect(() => {
+    if (!mode) return;
     let ok = true;
     D(null);
     E("");
@@ -525,7 +587,7 @@ function App() {
   plan?.rows.forEach(
     (p) => (totals[p.name] = (totals[p.name] || 0) + p.price / 100),
   );
-  const modes = { archive: "Arşiv", sim: "Senaryo", live: "Canlı" };
+  const modes = { live: "Canlı", archive: "Arşiv", sim: "Senaryo" };
   return (
     <div className={admin ? "dark" : ""}>
       <header>
@@ -554,7 +616,7 @@ function App() {
                 }
                 A(false);
                 I(false);
-                Lay("Risk");
+                Lay(sim ? "Risk" : "Yağış");
                 P(null);
               }}
             >
@@ -573,12 +635,13 @@ function App() {
             </small>
             <select
               aria-label="Veri modu"
+              disabled={!mode}
               value={mode}
               onChange={(e) => {
                 D(null);
                 M(e.target.value);
                 P(null);
-                Lay("Risk");
+                Lay(e.target.value === "sim" ? "Risk" : "Yağış");
                 X(0);
               }}
             >
@@ -601,7 +664,7 @@ function App() {
                     A(false);
                     I(false);
                     P(null);
-                    Lay("Risk");
+                    Lay(sim ? "Risk" : "Yağış");
                   }
                 }}
               >
@@ -672,7 +735,13 @@ function App() {
                   className={+invest === i ? "on" : ""}
                   onClick={() => {
                     I(!!i);
-                    Lay(i && plan ? "Yatırım" : "Risk");
+                    Lay(
+                      i && plan?.rows.length
+                        ? "Yatırım"
+                        : sim
+                          ? "Risk"
+                          : "Yağış",
+                    );
                   }}
                 >
                   {v}
@@ -797,13 +866,19 @@ function App() {
                 {invest ? (
                   <>
                     <h3>Üç aylık yağış</h3>
-                    <p>MGM · İstanbul geneli, 1950–2025 ortalaması</p>
-                    <Grid
-                      rows={[11, 0, 1].map((i) => [
-                        ["Aralık", "Ocak", "Şubat"][[11, 0, 1].indexOf(i)],
-                        data.climate[i].aylik_yagis_mm + " mm",
-                      ])}
-                    />
+                    {mode === "live" ? (
+                      <Season />
+                    ) : (
+                      <>
+                        <p>MGM · İstanbul geneli, 1950–2025 ortalaması</p>
+                        <Grid
+                          rows={[11, 0, 1].map((i) => [
+                            ["Aralık", "Ocak", "Şubat"][[11, 0, 1].indexOf(i)],
+                            data.climate[i].aylik_yagis_mm + " mm",
+                          ])}
+                        />
+                      </>
+                    )}
                     <label>
                       Bütçe (TL)
                       <input
@@ -813,7 +888,7 @@ function App() {
                         onChange={(e) => {
                           U(e.target.value);
                           P(null);
-                          Lay("Risk");
+                          Lay(sim ? "Risk" : "Yağış");
                         }}
                       />
                     </label>
@@ -880,6 +955,17 @@ function App() {
                         </div>
                       ))}
                     </div>
+                    <p>
+                      Seçilen saatte biten yağış · 3 saatte{" "}
+                      <b>{h.rain3 ?? "—"} mm</b> · 72 saatte{" "}
+                      <b>{h.rain72 ?? "—"} mm</b>
+                    </p>
+                    {mode === "live" && (
+                      <p>
+                        Rüzgâr yönü {h.direction ?? "—"}° · Hamle{" "}
+                        {h.gust ?? "—"} km/sa
+                      </p>
+                    )}
                     <details open={innerWidth > 700}>
                       <summary>
                         {admin ? "İlçe ayrıntıları" : "Yolculuk bilgisi"}
@@ -1104,6 +1190,9 @@ function App() {
                           "Yağış olasılığı %",
                           "km/sa",
                           "Yön °",
+                          "Hamle km/sa",
+                          "3 saat mm",
+                          "72 saat mm",
                         ],
                         ...row.hours.map((v) => [
                           when(v.t),
@@ -1112,6 +1201,9 @@ function App() {
                           v.prob,
                           v.wind,
                           v.direction,
+                          v.gust,
+                          v.rain3,
+                          v.rain72,
                         ]),
                       ]}
                     />
@@ -1207,9 +1299,20 @@ function App() {
             )}
             <section>
               <strong>
-                {data.source} · {data.status}
+                {sim ? (
+                  data.source
+                ) : (
+                  <a href="https://open-meteo.com/en/docs">{data.source} ↗</a>
+                )}{" "}
+                · {data.status}
               </strong>{" "}
               · Referans {when(data.ref)} TSİ · {data.scope}
+              {row.cell && (
+                <p>
+                  Model hücresi · {row.cell.map((v) => v.toFixed(4)).join(", ")}{" "}
+                  · Boş alanlar bilinmiyor.
+                </p>
+              )}
               <p>
                 {sim
                   ? "Sabit örnek girdiler"

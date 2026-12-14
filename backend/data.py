@@ -88,8 +88,8 @@ def weather(mode, admin=False):
             else h.get("precipitation", [None] * 145)
         )
 
-        def total(start):
-            a = series[start : start + 72]
+        def total(start, length=72):
+            a = series[start : start + length]
             return None if None in a else round(sum(a), 2)
 
         same = (
@@ -109,6 +109,9 @@ def weather(mode, admin=False):
             d = dict(
                 t=ref + (j - 72) * 3600,
                 rain=series[j],
+                rain3=total(j - 2, 3),
+                rain72=total(j - 71),
+                gust=None if sim else h.get("wind_gusts_10m", [None] * 145)[j],
                 level=level(score),
                 wind=12 + i % 20 if sim else h.get("wind_speed_10m", [None] * 145)[j],
                 direction=i * 43 % 360
@@ -128,6 +131,7 @@ def weather(mode, admin=False):
                 future=total(73),
                 same=same,
                 error=w.get("error"),
+                cell=None if sim else w.get("modelPoint"),
                 missing=["Olasılık"]
                 if sim
                 else ["D", "A", "G"]

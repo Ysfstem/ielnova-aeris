@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import Literal
 import secrets, hashlib, hmac, getpass
 from .data import *
+from . import season
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 Mode = Literal["archive", "live", "sim"]
@@ -123,6 +124,16 @@ def operations(mode: Mode = "archive", sid=Depends(authorized)):
         return weather(mode, True)
     except ValueError as e:
         raise HTTPException(503, str(e))
+
+
+@app.get("/api/municipality/season")
+def seasonal(sid=Depends(authorized)):
+    try:
+        return season.forecast()
+    except ValueError:
+        raise HTTPException(
+            503, "Mevsimlik model verisi alınamadı. Tahmin gösterilmiyor."
+        )
 
 
 class Budget(BaseModel):
