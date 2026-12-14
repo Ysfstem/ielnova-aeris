@@ -1,0 +1,111 @@
+import unittest, tempfile, secrets, os
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+
+tmp = tempfile.TemporaryDirectory()
+os.environ.update(AERIS_DB=tmp.name + "/test.db", AERIS_PASSWORD=secrets.token_hex(18))
+os.environ.pop("OFFLINE", None)
+from backend.main import *
+from backend import data
+
+client = TestClient(app)
+headers = {"x-aeris": "1"}
+
+
+class Site(unittest.TestCase):
+    def test_places(self):
+        assert (
+            len(regions) == len(pop) == 39
+            and sum(r["pop"] for r in regions) == 15754053
+        )
+        assert sum(len(r["areas"]) for r in regions) == 5
+
+    def test_archive(self):
+        a = weather("archive")
+        assert len(set(tuple(w["modelPoint"]) for w in archive)) == 26
+        assert "Beyoğlu" in a["rows"][19]["same"]
+        for w, r in zip(archive, a["rows"]):
+            assert (r["past"], r["future"]) == (w["past72hRain"], w["next72hRain"])
+            assert len(r["hours"]) == 72 and r["hours"][0]["wind"] is None
+
+    def test_hour(self):
+        assert (
+            fresh(3599, 3580, 0)
+            and not fresh(3600, 3580, 0)
+            and not fresh(1800, 800, 0)
+        )
+
+    def test_outage(self):
+        with (
+            patch("backend.data.bridge", side_effect=OSError),
+            patch("backend.data.retry", 0),
+        ):
+            assert client.get("/api/weather?mode=live").status_code == 503
+
+    def test_missing(self):
+        assert risk([None] * 145, 75, terrain(1))[0] is None
+        assert risk([1] * 145, 75, None)[0] is None
+
+    def test_limits(self):
+        assert [level(k) for k in (0, 19, 20, 39, 40, 59, 60, 79, 80, 100, None)] == [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2,
+            3,
+            3,
+            4,
+            4,
+            5,
+        ]
+        assert risk([100] * 145, 100, ("Dere", [1] * 3))[0] == 100
+
+    def test_future(self):
+        a = [1] * 145
+        before = risk(a, 80, terrain(9))
+        a[81] = 900
+        assert before == risk(a, 80, terrain(9))
+
+    def test_population(self):
+        before = weather("sim", True)["rows"][0]
+        with patch.dict(regions[0], pop=999999):
+            assert before == weather("sim", True)["rows"][0]
+
+    def test_budget(self):
+        for b in (0, 1, 100000000, 10**12):
+            p = plan(regions, b, True)
+            assert p == plan(regions, b, True)
+            assert (
+                sum(x["price"] for x in p["rows"]) == p["spent"] == b - p["left"] <= b
+            )
+            assert len({x["place"] for x in p["rows"]}) == len(p["rows"])
+            assert all(x["size"] <= x["capacity"] for x in p["rows"])
+        assert plan(regions, b, False)["left"] == b
+
+    def test_session(self):
+        op = "/api/municipality/operations"
+        assert client.get(op).status_code == 401
+        login = {"password": os.environ["AERIS_PASSWORD"]}
+        assert client.post("/api/login", json=login).status_code == 403
+        assert client.post("/api/login", json=login, headers=headers).status_code == 200
+        assert client.get(op).status_code == 200
+        for x in [-1, "3", True, 1.2]:
+            assert (
+                client.post(
+                    "/api/municipality/plan",
+                    headers=headers,
+                    json=dict(mode="sim", cents=x),
+                ).status_code
+                == 422
+            )
+        assert client.post("/api/logout", headers=headers).status_code == 200
+        assert client.get(op).status_code == 401
+
+    def test_api(self):
+        assert client.get("/api/unknown").status_code == 404
+        assert (
+            "score"
+            not in client.get("/api/risk?mode=sim").json()["rows"][0]["hours"][0]
+        )

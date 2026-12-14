@@ -1,0 +1,20 @@
+﻿İstanbul | 14 Aralık 2026
+sel_vakalari.csv — Kaynaklarda açıkça etki bildirilen yerlerden derlenen seçki. 25 ilçe-tarih satırı, 17 ilçe. Aynı yağış dönemindeki satırlar tek gruptadır (8 grup). 8–9 Eylül 2009 tek grupta ele alınmıştır. Eyüp, güncel Eyüpsultan adıyla kaydedildi. Yer boşsa yalnız ilçe düzeyinde bilgi kullanın. Eksik ilçelerde olay sayısı bilinmiyor. Haberlerde daha çok yer alan ilçeler daha riskli sayılamaz. Bu veriyi tarihsel örnekler için kullanın, olasılık hesabı veya bütçe sıralaması için tek başına kullanmayın.
+itfaiye_yillik.csv — İstanbul İtfaiyesi 2021–2025 müdahale tablosu 2.1 satırı. Kent geneli, tekil sağanak sayısı değildir. İlk CSV'yle toplamayın. 
+
+Ek kaynaklar (verileri dosyaya eklenmemiştir)
+Saatlik model tahmini — precipitation, wind_speed_10m, wind_direction_10m. İlçe merkezini temsil eden koordinatla sorgulayın. MGM ölçümlerinden ayrı gösterin.
+https://open-meteo.com/en/docs
+Yüzey yüksekliği — Copernicus DEM GLO-30. 30 m hücrelerden eğim türetilir, yapı ve bitki etkileri olabilir.
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+Akarsu mesafesi — HydroRIVERS, Europe and Middle East. Küçük veya kapalı dereler eksik olabilir. Metre birimli projeksiyonda en yakın haritalanmış hatta mesafe hesaplanır.
+https://www.hydrosheds.org/products/hydrorivers
+Geçirimsizlik — Copernicus Imperviousness Density 2024. 10 m veride geçersiz hücreleri dışlayıp ilçe ortalaması alın.
+https://land.copernicus.eu/en/products/high-resolution-layer-imperviousness/imperviousness-density-2024
+Nüfus yoğunluğu — TÜİK ADNKS 2025 nüfusu / HGM ilçe alanı (km²). Mahalle için ayrıca mahalle yüzölçümü gerekir.
+https://nip.tuik.gov.tr/Home/Adnks
+https://www.harita.gov.tr/il-ve-ilce-yuzolcumleri
+Drenaj — Hidrolik kapasite doğrulanamadı. İSKİ kanal arızaları yalnız ayrı bakım göstergesi olabilir.
+https://data.ibb.gov.tr/dataset/iski-ilce-ve-mahalle-bazli-gelen-ve-cevaplanan-kanal-ariza-sayisi
+Esenyurt taşkın araştırması
+https://depremzemin.ibb.istanbul/uploads/prefix-taskin-projesi-yonetici-ozeti-698adf517abe0.pdf

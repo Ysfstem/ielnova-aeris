@@ -1,0 +1,367 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root,
+.dark {
+  --bg: #f2f6f9;
+  --paper: white;
+  --ink: #132b43;
+  --sub: #536b7c;
+  --edge: #dfe7ed;
+  --accent: #007c72;
+  --wash: #dff5ef;
+}
+.dark {
+  --bg: #081827;
+  --paper: #102639;
+  --ink: #ecf6ff;
+  --sub: #b0c6d6;
+  --edge: #2a4356;
+  --accent: #45dfc4;
+  --wash: #173e46;
+}
+#root > div {
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    Arial,
+    sans-serif;
+}
+.wrap {
+  width: min(1440px, 94%);
+  margin: auto;
+}
+header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+  padding: 15px 0;
+}
+.brand {
+  font-size: 25px;
+  font-weight: 850;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 24px;
+}
+svg:not(.recharts-surface) {
+  color: var(--accent);
+}
+button,
+select,
+input:not([type="range"], [type="checkbox"]) {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 550;
+  max-width: 100%;
+}
+select,
+input {
+  border: 1px solid var(--edge);
+}
+nav {
+  display: flex;
+  background: var(--bg);
+  padding: 4px;
+  border-radius: 12px;
+}
+nav button {
+  background: none;
+  color: var(--sub);
+}
+button:hover,
+.on {
+  background: var(--wash);
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #ed9429;
+}
+.primary,
+.banner {
+  background: #006e65;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.heading {
+  padding: 22px 0;
+}
+h1,
+h2 {
+  font-size: clamp(22px, 2vw, 30px);
+  letter-spacing: -0.7px;
+  font-weight: 720;
+}
+h3 {
+  font-weight: 680;
+  font-size: 18px;
+}
+small,
+p,
+footer {
+  color: var(--sub);
+}
+small,
+.eyebrow {
+  font-size: 12px;
+}
+.eyebrow,
+a {
+  color: var(--accent);
+  font-weight: 650;
+}
+a {
+  text-decoration: underline;
+}
+section,
+form {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 3px 9px #18354605;
+  min-width: 0;
+}
+.workspace,
+.plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 32%);
+  gap: 16px;
+}
+.plots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.atlas {
+  position: relative;
+  min-height: 398px;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  background: #b7def1;
+}
+.dark .map {
+  background: #123450;
+}
+.search,
+.legend {
+  position: absolute;
+  left: 16px;
+  z-index: 1000;
+}
+.search {
+  top: 16px;
+  width: min(280px, 74%);
+}
+.search input {
+  width: 100%;
+}
+.results,
+.legend,
+.search input,
+.search button {
+  box-shadow: 0 2px 12px #132e4821;
+  background: var(--paper);
+}
+.results {
+  max-height: 215px;
+  overflow: auto;
+}
+.results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.legend {
+  bottom: 22px;
+  right: 16px;
+  width: fit-content;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 6px;
+  gap: 5px;
+}
+.legend i {
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+}
+.leaflet-top.leaflet-left {
+  right: 8px;
+  left: auto;
+  top: 6px;
+}
+.pin span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 5px #18344766;
+  color: white;
+  font-size: 10px;
+}
+.active span {
+  outline: 4px solid #102f49;
+  box-shadow: 0 0 0 10px #0b988e50;
+}
+.leaflet-tooltip.place {
+  background: #112e46;
+  color: white;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.sea,
+.continent {
+  color: #417591;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  font-size: 11px;
+  text-align: center;
+}
+.continent {
+  color: #798b78;
+}
+.risk {
+  background: var(--bg);
+  border-left: 4px solid;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin: 14px 0;
+}
+.info p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.info button {
+  padding: 7px;
+  font-size: 12px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 16px 0;
+}
+.plot {
+  font-size: 13px;
+  position: relative;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--sub);
+  font-size: 11px;
+}
+.empty {
+  position: absolute;
+  top: 45%;
+  left: 42%;
+  color: var(--sub);
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #09243ac9;
+  display: grid;
+  place-items: center;
+  z-index: 5000;
+}
+form {
+  width: min(390px, 94vw);
+}
+form input,
+label input:not([type="checkbox"]) {
+  width: 100%;
+  margin: 12px 0;
+}
+.scroll {
+  max-height: 330px;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  font-size: 13px;
+}
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+footer {
+  text-align: center;
+  padding: 20px;
+}
+@media (max-width: 880px) {
+  .workspace,
+  .plots {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  .atlas {
+    min-height: 350px;
+  }
+  .legend {
+    font-size: 10px;
+    padding: 6px;
+  }
+  .brand {
+    font-size: 20px;
+    margin: 0;
+  }
+  header nav {
+    order: 3;
+    width: 100%;
+  }
+  nav button {
+    flex: 1;
+  }
+  header small {
+    display: none;
+  }
+  section {
+    padding: 14px;
+  }
+  .heading {
+    padding: 14px 0;
+  }
+  .heading p {
+    font-size: 12px;
+  }
+  .info {
+    margin-top: -26px;
+    z-index: 2;
+  }
+  .plots {
+    gap: 18px;
+  }
+  .search {
+    left: 9px;
+  }
+}

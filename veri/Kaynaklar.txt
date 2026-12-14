@@ -1,0 +1,19 @@
+﻿İstanbul | 14 Aralık 2026 | MGM
+Bu paket tek seferlik bir kayıttır. Otomatik güncellenmez. CSV ayırıcı virgül, ondalık işareti nokta. Boş değerler bilinmiyor. Kalite kontrolü tamamlanmamış ölçümler içerir. Sel olasılığı veya resmî uyarı üretmez.
+
+istasyon.csv — Son gözlem ve aynı istasyon adlarıyla eşleştirilen günlük yağışlar. Son gözlemin yağış toplama süresi belirtilmedi. Bu sütunu günlük toplamlara eklemeyin. İstasyon yüksekliği çevredeki arazinin eğimini vermez.
+https://istanbul.mgm.gov.tr/sondurum/turkiye.aspx
+12, 13 ve 14 Aralık sütunları ilgili tarihte 06.00 UTC (09.00 TSİ) sona eren 24 saati kapsar. 72 saat toplamı 11–14 Aralık 2026 09.00 TSİ aralığıdır.
+https://mgm.gov.tr/sondurum/toplam-yagis.aspx
+
+gunluk_tahmin.csv — 35 ilçe merkezi ve İstanbul Havalimanı. Eyüp adı Eyüpsultan olarak eşleştirilebilir. Bakırköy, Bahçelievler, Güngören, Zeytinburnu için ayrı tahmin yok. Hadise sınıfı yağış miktarı vermez.
+https://istanbul.mgm.gov.tr/tahmin-tum-merkezler.aspx
+saatlik_tahmin.csv — İstanbul için dört zaman noktası.
+https://www.mgm.gov.tr/tahmin/saatlik.aspx?m=ISTANBUL
+iklim.csv — İstanbul 1950–2025 aylık ortalamaları.
+https://www.mgm.gov.tr/VERIDEGERLENDIRME/il-ve-ilceler-istatistik.aspx?m=ISTANBUL
+
+Mevsimlik görünüm — bölgesel bilgi, ilçe ölçeğinde kullanılamaz.
+https://www.mgm.gov.tr/tahmin/mevsimlik-tahmin.aspx?a=1
+https://www.mgm.gov.tr/tahmin/mevsimlik-tahmin.aspx?a=2
+https://www.mgm.gov.tr/tahmin/mevsimlik-tahmin.aspx?a=3

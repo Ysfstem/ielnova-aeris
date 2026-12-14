@@ -1,0 +1,13 @@
+﻿İstanbul 14 Aralık 2026 | Ek tablolar
+ilce_2025.csv ve mahalle_2025.csv — TÜİK ADNKS sonuçlarının ikincil derlemesi
+https://nufusu.kac.net.tr/istanbul-nufusu/
+https://nufusu.kac.net.tr/istanbul/en-kalabalik-mahalleleri/
+Alan — KAP'ta yayımlanmış 2024 tablosunda tam km² olarak verilen değerler. 2025'te alanların sabit kaldığı varsayıldı. Yaklaşık yoğunluk = 2025 nüfusu / alan, en yakın tam sayıya yuvarlandı. İlçe yoğunluğu mahalle yoğunluğu yerine kullanılmamalıdır.
+https://kap.org.tr/tr/api/file/download/4028328d9af24264019b308a39b41a70#page=23
+drenaj_proje.csv — 2019 yılında açıklanan tünel tasarım debisi. Mevcut kapasite veya anlık tahliye ölçümü olarak yorumlanamaz. İlçe geneline yaymayın. Eksik ilçeleri sıfırla doldurmayın.
+https://www.zeytinburnuhaber.org/haber-ibb-yagmur-suyu-tuneli-icin-starti-verdi-17427.html
+İBB 39 ilçe arazi kullanım analizi 2017 (geçirimsiz yüzey ölçümü değildir)
+https://sehirplanlama.ibb.istanbul/istanbulun-39-ilcesine-ait-arazi-kullanim-verileri-web-sitemize-eklendi/
+İBB Samatya yağmursuyu tüneli — kesit yetersizliği hakkında proje bilgisi
+https://istanbulseninhaber.ibb.istanbul/haber-detay/su-baskinlarini-tarihe-gomecek-proje
+Önceki paket içindeki meteorolojik anlık kayıtlar aynı kalmıştır. İlçe bazında eğim, dere mesafesi, geçirimsizlik ve mevcut yağmur suyu kapasitesi henüz hesaplanmış değildir.

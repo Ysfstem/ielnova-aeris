@@ -1,0 +1,1166 @@
+import { useEffect, useState as state, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import {
+  ResponsiveContainer,
+  BarChart,
+  LineChart,
+  Line,
+  Bar,
+  XAxis,
+  YAxis,
+  ReferenceLine,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import land from "./land.json";
+import { alarm, alternatives, cents } from "./logic.ts";
+import "./style.css";
+const levels = [
+    "Çok düşük",
+    "Düşük",
+    "Orta",
+    "Yüksek",
+    "Çok yüksek",
+    "Hesaplanamadı",
+  ],
+  colors = ["#159867", "#edc329", "#ed862e", "#df414d", "#9042bc", "#788598"],
+  simText = "Simülasyon • resmî uyarı değildir";
+const date = (s: number) => new Date((s + 10800) * 1000).toISOString(),
+  hour = (s: number) => date(s).slice(11, 16),
+  day = (s: number) => date(s).slice(0, 10).split("-").reverse().join("."),
+  when = (s: number) => day(s) + " · " + hour(s);
+const money = (v: number) =>
+  (v / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
+async function api(path: string, body?: any) {
+  const r = await fetch(
+    "/api/" + path,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Aeris": "1" },
+          body: JSON.stringify(body),
+        }
+      : {},
+  );
+  const d = await r.json();
+  if (!r.ok) throw Error(d.detail);
+  return d;
+}
+function Grid({ rows }: any) {
+  return (
+    <div className="scroll">
+      <table>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((v, j) => (
+                <td key={j}>{v ?? "—"}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function MapView({
+  regions,
+  selected,
+  select,
+  data,
+  index,
+  layer,
+  teams,
+  plan,
+  admin,
+}: any) {
+  const div = useRef(null),
+    map = useRef<L.Map>(null);
+  useEffect(() => {
+    const m = (map.current = L.map(div.current, {
+      zoomControl: false,
+      attributionControl: false,
+      scrollWheelZoom: false,
+      zoomSnap: 0.25,
+      minZoom: 8,
+      maxZoom: 13,
+    }).setView([41.035, 28.94], 10.25));
+    L.control
+      .zoom({ zoomInTitle: "Yakınlaştır", zoomOutTitle: "Uzaklaştır" })
+      .addTo(m);
+    L.control
+      .attribution({ prefix: false })
+      .addTo(m)
+      .addAttribution("Natural Earth · Hava72");
+    L.geoJSON(land as any, {
+      style: {
+        fillColor: admin ? "#253d50" : "#eff3e7",
+        fillOpacity: 1,
+        color: admin ? "#476076" : "#a0c5c2",
+        weight: 1.2,
+      },
+    }).addTo(m);
+    const resize = new ResizeObserver(() => m.invalidateSize());
+    resize.observe(div.current);
+    return () => {
+      resize.disconnect();
+      m.remove();
+    };
+  }, [admin]);
+  useEffect(() => {
+    const m = map.current,
+      g = L.layerGroup().addTo(m);
+    const r = regions[selected];
+    m.panTo([r.lat, r.lon], { animate: false });
+    const label = (x, y, name, cls) =>
+      L.marker([x, y], {
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({ className: cls, html: name, iconSize: [100, 20] }),
+      }).addTo(g);
+    label(40.9, 28.78, "MARMARA DENİZİ", "sea");
+    label(41.25, 29.25, "KARADENİZ", "sea");
+    label(41.14, 28.87, "AVRUPA", "continent");
+    label(41.085, 29.17, "ANADOLU", "continent");
+    regions.forEach((p, i) => {
+      const h = data.rows[i].hours[index],
+        active = i === selected;
+      let value: any = "",
+        color = colors[h.level];
+      if (layer !== "Risk") {
+        value = {
+          Yağış: h.rain,
+          Yoğunluk: p.density,
+          Rüzgâr: h.direction == null ? null : h.direction + "°",
+          "Geçmiş olaylar": data.events?.some((e) => e.ilce === p.name)
+            ? "◆"
+            : null,
+          Ekipler: teams.filter((t) => t.base === i).length || null,
+          Yatırım: plan?.rows.find((v) => v.place === p.name) ? "₺" : null,
+        }[layer];
+        color = value == null ? "#788598" : "#087eb4";
+      }
+      const size = value === "" || value == null ? 16 : 36;
+      const marker = L.marker([p.lat, p.lon], {
+        title: p.name,
+        zIndexOffset: active ? 1500 : 0,
+        icon: L.divIcon({
+          className: "pin" + (active ? " active" : ""),
+          iconSize: [size, size],
+          html:
+            '<span style="background:' +
+            color +
+            '">' +
+            (layer === "Risk"
+              ? ["·", "–", "▲", "!", "!!", "?"][h.level]
+              : (value ?? "")) +
+            "</span>",
+        }),
+      })
+        .addTo(g)
+        .on("click", () => select(i));
+      marker.bindTooltip(
+        active
+          ? "●  " + p.name
+          : p.name +
+              " · " +
+              (layer === "Risk" ? levels[h.level] : (value ?? "—")),
+        {
+          permanent: active,
+          direction: "top",
+          offset: [0, -9],
+          className: "place",
+        },
+      );
+    });
+    return () => {
+      g.remove();
+    };
+  }, [selected, data, index, layer, teams, plan, admin]);
+  return <div ref={div} className="map" />;
+}
+function Plot({ hours, index, admin, pick, risk }: any) {
+  const Chart = risk ? LineChart : BarChart;
+  const field = risk ? (admin ? "score" : "level") : "rain";
+  const rows = hours.map((h, i) => ({
+    ...h,
+    level: h.level === 5 ? null : h.level,
+    i,
+  }));
+  const empty = rows.every((h) => h[field] == null);
+  return (
+    <div className="plot">
+      <strong>{risk ? "Sel riski" : "Saatlik yağış · mm"}</strong>
+      {empty && <span className="empty">Hesaplanamadı</span>}
+      <ResponsiveContainer width="100%" height={145}>
+        <Chart
+          data={rows}
+          onClick={(s) => {
+            if (s?.activeTooltipIndex != null) pick(+s.activeTooltipIndex);
+          }}
+          margin={{ top: 12, right: 18 }}
+        >
+          <CartesianGrid
+            vertical={false}
+            strokeDasharray="4 4"
+            stroke="#91a8b655"
+          />
+          <XAxis
+            dataKey="i"
+            tickFormatter={(i) => hour(hours[i].t)}
+            interval={11}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            width={risk && !admin ? 76 : 38}
+            domain={risk ? [0, admin ? 100 : 4] : [0, "auto"]}
+            tickFormatter={(v) => (risk && !admin ? levels[v] : v)}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip
+            labelFormatter={(i) => when(hours[+i].t)}
+            formatter={(v) => (risk && !admin ? levels[+v] : v)}
+            contentStyle={{ color: "#123" }}
+          />
+          {risk ? (
+            <Line
+              type="linear"
+              name="Risk"
+              dataKey={field}
+              stroke="#0ca58d"
+              strokeWidth={3}
+              dot={false}
+              isAnimationActive={false}
+            />
+          ) : (
+            <Bar
+              name="mm"
+              dataKey="rain"
+              fill="#3487dc"
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
+            />
+          )}
+          <ReferenceLine x={index} stroke="#eb732c" strokeWidth={2} />
+        </Chart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+function Ranking({ rows, title }: any) {
+  return (
+    <section>
+      <h3>{title}</h3>
+      {rows.length ? (
+        <>
+          <div className="scroll">
+            <BarChart
+              layout="vertical"
+              width={440}
+              height={rows.length * 28 + 35}
+              data={rows}
+            >
+              <XAxis type="number" />
+              <YAxis type="category" dataKey="key" width={140} interval={0} />
+              <Bar
+                dataKey="value"
+                fill="#28bca6"
+                label={{ position: "insideRight", fill: "#112" }}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </div>
+          <details>
+            <summary>Tablo</summary>
+            <Grid rows={rows.map((r) => [r.key, r.value])} />
+          </details>
+        </>
+      ) : (
+        "Veri yok"
+      )}
+    </section>
+  );
+}
+function App() {
+  const [regions, R] = state<any[]>([]),
+    [mode, M] = state("archive"),
+    [admin, A] = state(false),
+    [login, B] = state(false),
+    [invest, I] = state(false),
+    [data, D] = state<any>(),
+    [error, E] = state(""),
+    [selected, S] = state(19),
+    [area, F] = state(""),
+    [index, X] = state(0),
+    [trip, T] = state(0),
+    [query, Q] = state(""),
+    [layer, Lay] = state("Risk"),
+    [filter, K] = state("Tümü"),
+    [budget, U] = state("1000000"),
+    [plan, P] = state<any>(),
+    [sound, H] = state(false),
+    [notice, N] = state(""),
+    [geo, G] = state(""),
+    [tick, Z] = state(0),
+    [event, V] = state("Su baskını");
+  const sim = mode === "sim";
+  const requestId = useRef(0);
+  useEffect(() => {
+    requestId.current++;
+  }, [mode, budget, admin]);
+  function ring(msg: string) {
+    N(msg);
+    if (sound) {
+      const c = new AudioContext(),
+        osc = c.createOscillator(),
+        gain = c.createGain();
+      gain.gain.value = 0.08;
+      osc.connect(gain).connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + 0.2);
+      osc.onended = () => c.close();
+    }
+  }
+  useEffect(() => {
+    api("regions")
+      .then(R)
+      .catch((e) => E(e.message));
+  }, []);
+  useEffect(() => {
+    let ok = true;
+    D(null);
+    E("");
+    N("");
+    const path =
+      (admin ? "municipality/operations" : "weather") + "?mode=" + mode;
+    api(path)
+      .then((d) => {
+        if (!ok) return;
+        D(d);
+        if (admin && mode === "live" && d.status === "Canlı")
+          d.rows.forEach((r, i) => {
+            const score = r.hours[0].score,
+              key = "aeris:" + i;
+            if (score != null && !r.error) {
+              if (
+                alarm(
+                  Number(localStorage.getItem(key) ?? -1),
+                  score,
+                  true,
+                  mode,
+                )
+              )
+                ring(regions[i]?.name + " · Kritik geçiş");
+              localStorage.setItem(key, String(score));
+            }
+          });
+      })
+      .catch((e) => {
+        if (ok) E(e.message);
+      });
+    const timer =
+      mode === "live"
+        ? setTimeout(
+            () => Z((t) => t + 1),
+            Math.min(900000, 3600000 - (Date.now() % 3600000) + 1000),
+          )
+        : 0;
+    return () => {
+      ok = false;
+      clearTimeout(timer);
+    };
+  }, [mode, admin, tick]);
+  function select(i: number, a = "") {
+    S(i);
+    F(a);
+    Q("");
+    G("");
+  }
+  function locate() {
+    G("Konum bekleniyor…");
+    navigator.geolocation?.getCurrentPosition(
+      ({ coords: c }) => {
+        const dist = regions.map((r) =>
+          L.latLng(c.latitude, c.longitude).distanceTo([r.lat, r.lon]),
+        );
+        select(dist.indexOf(Math.min(...dist)));
+        G("En yakın örnek nokta · ilçe sınırı doğrulanmadı");
+      },
+      () => G("Konum alınamadı. Elle seçebilirsiniz."),
+    );
+  }
+  const reg = regions[selected],
+    row = data?.rows[selected],
+    h = row?.hours[index];
+  const teams =
+    data?.teams?.filter((t) => filter === "Tümü" || filter === t.kind) || [];
+  const ranked =
+    admin && data
+      ? regions
+          .map((r, i) => ({
+            ...r,
+            key: r.name,
+            value: data.rows[i].hours[index].score,
+          }))
+          .filter((r) => r.value != null)
+          .sort(
+            (a, b) =>
+              b.value - a.value ||
+              b.pop - a.pop ||
+              a.name.localeCompare(b.name, "tr"),
+          )
+      : [];
+  const nearby = teams
+    .map((t) => ({
+      ...t,
+      km:
+        L.latLng(reg.lat, reg.lon).distanceTo([
+          regions[t.base].lat,
+          regions[t.base].lon,
+        ]) / 1000,
+    }))
+    .sort((a, b) => a.km - b.km);
+  const best =
+    h?.level >= 2 &&
+    h?.level < 5 &&
+    nearby.find(
+      (t) =>
+        t.state === "Uygun" &&
+        {
+          "Su baskını": ["İSKİ", "İtfaiye", "AFAD", "Belediye iş makineleri"],
+          Ulaşım: ["Trafik polisi"],
+          Sağlık: ["Ambulans"],
+        }[event].includes(t.kind),
+    );
+  const names = regions.flatMap((r, i) =>
+    ["", ...r.areas].map((a) => ({
+      i,
+      a,
+      text: a ? a + " · " + r.name : r.name,
+    })),
+  );
+  const matches = names.filter((p) =>
+    p.text.toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr")),
+  );
+  const lessRain = row?.hours
+    .map((a, j) => ({ ...a, j }))
+    .filter(
+      (a) =>
+        a.rain != null &&
+        h.rain != null &&
+        a.rain < h.rain &&
+        !row.error &&
+        data.status !== "Eski veri",
+    )
+    .sort((a, b) => Math.abs(index - a.j) - Math.abs(index - b.j))
+    .slice(0, 2);
+  const days = row?.hours
+    .map((v, i) => (i === 0 || day(v.t) !== day(row.hours[i - 1].t) ? i : -1))
+    .filter((i) => i >= 0);
+  const totals = {};
+  plan?.rows.forEach(
+    (p) => (totals[p.name] = (totals[p.name] || 0) + p.price / 100),
+  );
+  const modes = { archive: "Arşiv", sim: "Senaryo", live: "Canlı" };
+  return (
+    <div className={admin ? "dark" : ""}>
+      <header>
+        <div className="wrap flex items-center flex-wrap gap-3">
+          <div className="brand">
+            <svg
+              width="37"
+              height="36"
+              viewBox="0 0 40 40"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="4"
+              strokeLinecap="round"
+            >
+              <path d="M4 28L18 5Q20 2 22 6L36 30M3 35Q10 29 19 33T37 34M12 25Q16 22 22 25T31 25" />
+            </svg>
+            AERİS
+          </div>
+          <nav>
+            <button
+              className={!admin ? "on" : ""}
+              onClick={() => {
+                if (admin) {
+                  api("logout", {}).catch(() => E("Çıkış doğrulanamadı."));
+                  D(null);
+                }
+                A(false);
+                I(false);
+                Lay("Risk");
+                P(null);
+              }}
+            >
+              Halk için
+            </button>
+            <button
+              className={admin ? "on" : ""}
+              onClick={() => !admin && B(true)}
+            >
+              Yerel yönetimler için
+            </button>
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <small>
+              Son alım {data?.received ? when(data.received) : "bilinmiyor"}
+            </small>
+            <select
+              aria-label="Veri modu"
+              value={mode}
+              onChange={(e) => {
+                D(null);
+                M(e.target.value);
+                P(null);
+                Lay("Risk");
+                X(0);
+              }}
+            >
+              {Object.entries(modes).map(([k, v]) => (
+                <option key={k} value={k}>
+                  ● {v}
+                </option>
+              ))}
+            </select>
+            {admin && (
+              <button
+                onClick={async () => {
+                  try {
+                    await api("logout", {});
+                  } catch (e) {
+                    E("Çıkış doğrulanamadı.");
+                    return;
+                  } finally {
+                    if (admin) D(null);
+                    A(false);
+                    I(false);
+                    P(null);
+                    Lay("Risk");
+                  }
+                }}
+              >
+                Çıkış
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        {login && (
+          <div className="overlay">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await api("login", {
+                    password: new FormData(e.currentTarget).get("password"),
+                  });
+                  D(null);
+                  A(true);
+                  B(false);
+                } catch (err) {
+                  E(err.message);
+                }
+              }}
+            >
+              <h2>Belediye girişi</h2>
+              <input
+                required
+                type="password"
+                autoFocus
+                placeholder="Parola"
+                name="password"
+              />
+              <button className="primary">Giriş yap</button>
+              <button
+                type="button"
+                onClick={() => {
+                  B(false);
+                  E("");
+                }}
+              >
+                Vazgeç
+              </button>
+              <p>{error}</p>
+            </form>
+          </div>
+        )}
+        <div className="heading flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1>
+              {admin
+                ? "Belediye karar merkezi"
+                : "İstanbul yağış ve sel görünümü"}
+            </h1>
+            {!admin && (
+              <p>
+                Tahminden aksiyona: İklime dirençli şehirlerin karar merkezi.
+              </p>
+            )}
+          </div>
+          {admin && (
+            <nav>
+              {["Acil durum", "Mevsimsel risk ve yatırım"].map((v, i) => (
+                <button
+                  key={v}
+                  className={+invest === i ? "on" : ""}
+                  onClick={() => {
+                    I(!!i);
+                    Lay(i && plan ? "Yatırım" : "Risk");
+                  }}
+                >
+                  {v}
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
+        {sim && <div className="banner">{simText}</div>}
+        {error && !login && (
+          <section role="alert">
+            {error} <button onClick={() => Z(tick + 1)}>Yeniden dene</button>
+          </section>
+        )}
+        {!data && !error && <section>Veriler alınıyor…</section>}
+        {row && reg && (
+          <>
+            {data.status === "Eski veri" && (
+              <div className="banner">
+                Eski veri · Son başarılı alım {when(data.received)} TSİ. Güncel
+                değerlendirme yapılamıyor.
+              </div>
+            )}
+            <div className="workspace">
+              <section className="atlas">
+                <MapView
+                  {...{
+                    regions,
+                    selected,
+                    select,
+                    data,
+                    index,
+                    layer,
+                    teams,
+                    plan,
+                    admin,
+                  }}
+                />
+                <div className="search">
+                  <div className="flex gap-1">
+                    <input
+                      aria-label="İlçe veya mahalle ara"
+                      placeholder="⌕   İlçe veya mahalle ara"
+                      value={query}
+                      onChange={(e) => Q(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && matches[0])
+                          select(matches[0].i, matches[0].a);
+                        if (e.key === "Escape") Q("");
+                      }}
+                    />
+                    <button title="Yaklaşık konumumu kullan" onClick={locate}>
+                      ◎
+                    </button>
+                  </div>
+                  {query && (
+                    <div className="results">
+                      {matches.map((p) => (
+                        <button key={p.text} onClick={() => select(p.i, p.a)}>
+                          {p.text}
+                        </button>
+                      ))}
+                      {!matches.length && "Eşleşme yok"}
+                    </div>
+                  )}
+                </div>
+                <div className="legend">
+                  {sim && <b>{simText}</b>}
+                  <div>
+                    {layer === "Risk"
+                      ? levels.map((l, i) => (
+                          <span key={l}>
+                            <i style={{ background: colors[i] }} />
+                            {l}
+                          </span>
+                        ))
+                      : layer +
+                        " · " +
+                        {
+                          Yağış: "mm",
+                          Rüzgâr: "derece",
+                          Yoğunluk: "kişi/km²",
+                          "Geçmiş olaylar": "◆ tarihsel örnek",
+                          Ekipler: "kaynak sayısı",
+                          Yatırım: "₺ seçilen paket",
+                        }[layer]}
+                  </div>
+                </div>
+              </section>
+              <section className="info">
+                <div className="flex items-center justify-between">
+                  <strong className="eyebrow">
+                    İSTANBUL / {data.status.toLocaleUpperCase("tr")}
+                  </strong>
+                  <select
+                    aria-label="İlçe listesi"
+                    value={selected}
+                    onChange={(e) => select(+e.target.value)}
+                  >
+                    {regions.map((p, i) => (
+                      <option key={i} value={i}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <h2>{area || reg.name}</h2>
+                {area && <p>{reg.name} · İlçe düzeyi tahmin</p>}
+                <small>{geo || when(h.t) + " TSİ"}</small>
+                {invest ? (
+                  <>
+                    <h3>Üç aylık yağış</h3>
+                    <p>MGM · İstanbul geneli, 1950–2025 ortalaması</p>
+                    <Grid
+                      rows={[11, 0, 1].map((i) => [
+                        ["Aralık", "Ocak", "Şubat"][[11, 0, 1].indexOf(i)],
+                        data.climate[i].aylik_yagis_mm + " mm",
+                      ])}
+                    />
+                    <label>
+                      Bütçe (TL)
+                      <input
+                        inputMode="decimal"
+                        maxLength={16}
+                        value={budget}
+                        onChange={(e) => {
+                          U(e.target.value);
+                          P(null);
+                          Lay("Risk");
+                        }}
+                      />
+                    </label>
+                    <button
+                      className="primary"
+                      disabled={cents(budget) == null}
+                      onClick={async () => {
+                        try {
+                          const id = ++requestId.current;
+                          const result = await api("municipality/plan", {
+                            mode,
+                            cents: cents(budget),
+                          });
+                          if (id === requestId.current) {
+                            P(result);
+                            if (result.rows.length) Lay("Yatırım");
+                          }
+                        } catch (e) {
+                          E(e.message);
+                        }
+                      }}
+                    >
+                      Plan oluştur
+                    </button>
+                    {cents(budget) == null && "Geçersiz tutar"}
+                    {plan && (
+                      <p>
+                        Kullanılan {money(plan.spent)} · Kalan{" "}
+                        {money(plan.left)}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className="risk"
+                      style={{ borderColor: colors[h.level] }}
+                    >
+                      <small>SEL RİSKİ</small>
+                      <h3>
+                        {levels[h.level]}{" "}
+                        {admin && h.score != null && " · " + h.score + "/100"}
+                      </h3>
+                      <p>
+                        {row.error ||
+                          (sim
+                            ? admin
+                              ? h.why?.join(" · ")
+                              : "Yağış birikimi ve örnek arazi koşulları"
+                            : "Dere yakınlığı, alçak alan ve geçirimsizlik verileri eksik.")}
+                      </p>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      {[
+                        ["Yağış", "mm", h.rain],
+                        ["Olasılık", "%", h.prob],
+                        ["Rüzgâr", "km/sa", h.wind],
+                      ].map(([n, u, v]) => (
+                        <div key={n}>
+                          <small>{n}</small>
+                          <div>
+                            <b>{v ?? "—"}</b> {u}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <details open={innerWidth > 700}>
+                      <summary>
+                        {admin ? "İlçe ayrıntıları" : "Yolculuk bilgisi"}
+                      </summary>
+                      {admin ? (
+                        <p>
+                          Yön {h.direction ?? "—"}° · {reg.density} kişi/km² ·{" "}
+                          {reg.pop.toLocaleString("tr")} kişi (2025)
+                        </p>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap">
+                            {["Yaya", "Özel araç", "Toplu taşıma", "Evde"].map(
+                              (t, i) => (
+                                <button
+                                  key={t}
+                                  className={trip === i ? "on" : ""}
+                                  onClick={() => T(i)}
+                                >
+                                  {t}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                          <p>
+                            {
+                              [
+                                "Hareketli sel suyuna yürüyerek girmeyin.",
+                                "Sel suyundan araçla geçmeye çalışmayın.",
+                                "Durağa yürürken hareketli sel suyuna girmeyin.",
+                                "Bodrum katları için sel öncesi su yalıtımını değerlendirin.",
+                              ][trip]
+                            }{" "}
+                            <a
+                              href="https://canakkale.afad.gov.tr/sel"
+                              target="_blank"
+                            >
+                              AFAD rehberi ↗
+                            </a>
+                          </p>
+                          {!sim &&
+                            lessRain.map((a) => (
+                              <button key={a.j} onClick={() => X(a.j)}>
+                                Daha az yağış · {when(a.t)} · {a.rain} mm
+                              </button>
+                            ))}
+                          {alternatives(row.hours, index).map((a) => (
+                            <button key={a.j} onClick={() => X(a.j)}>
+                              Daha düşük risk · {when(a.t)}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </details>
+                  </>
+                )}
+              </section>
+            </div>
+            {admin && (
+              <section className="flex flex-wrap items-center gap-2">
+                <strong>Katmanlar</strong>
+                {[
+                  "Risk",
+                  "Yağış",
+                  "Rüzgâr",
+                  "Yoğunluk",
+                  "Yeşil alan",
+                  "Ekipler",
+                  "Geçmiş olaylar",
+                  "Yatırım",
+                ].map((l) => (
+                  <button
+                    key={l}
+                    disabled={
+                      l === "Yeşil alan" ||
+                      (l === "Ekipler" && !sim) ||
+                      (l === "Yatırım" && !plan?.rows.length) ||
+                      (l === "Rüzgâr" && h.direction == null)
+                    }
+                    title="Soluk katmanlarda veri yok"
+                    className={layer === l ? "on" : ""}
+                    onClick={() => Lay(l)}
+                  >
+                    {l}
+                  </button>
+                ))}
+                <small>Soluk katmanlarda veri yok</small>
+              </section>
+            )}
+            {invest ? (
+              <>
+                <section>
+                  <h3>Yatırım seçenekleri</h3>
+                  <p>
+                    Örnek öncelik = %50 arazi duyarlılığı + %25 nüfus maruziyeti
+                    + %25 ek fayda. TL başına öncelik sırasıyla her alana en
+                    fazla bir paket seçilir. Yaklaşık çözüm.
+                  </p>
+                  {plan && (
+                    <>
+                      <strong>{plan.source}</strong>
+                      {!plan.rows.length ? (
+                        " · Uygun veya bütçeye sığan paket yok"
+                      ) : (
+                        <>
+                          <Grid
+                            rows={[
+                              [
+                                "İlçe",
+                                "Yatırım",
+                                "Miktar",
+                                "Birim TL",
+                                "Tutar",
+                                "Gerekçe",
+                                "Kanıt",
+                                "Fiyat tarihi",
+                              ],
+                              ...plan.rows.map((p) => [
+                                p.place,
+                                p.name,
+                                p.size + " " + p.unit,
+                                p.cost,
+                                money(p.price),
+                                p.why,
+                                p.evidence,
+                                p.date,
+                              ]),
+                            ]}
+                          />
+                          <a
+                            download="aeris.json"
+                            href={
+                              "data:application/json;charset=utf-8," +
+                              encodeURIComponent(JSON.stringify(plan))
+                            }
+                          >
+                            Planı indir
+                          </a>
+                        </>
+                      )}
+                    </>
+                  )}
+                </section>
+                <Ranking
+                  rows={Object.entries(totals).map(([key, value]) => ({
+                    key,
+                    value,
+                  }))}
+                  title={"Türlere göre dağılım · TL " + (sim ? simText : "")}
+                />
+              </>
+            ) : (
+              <>
+                <section>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3>72 saatlik görünüm</h3>
+                    <nav>
+                      {days.map((i) => (
+                        <button
+                          key={i}
+                          className={
+                            day(h.t) === day(row.hours[i].t) ? "on" : ""
+                          }
+                          onClick={() => X(i)}
+                        >
+                          {day(row.hours[i].t).slice(0, 5)}
+                        </button>
+                      ))}
+                    </nav>
+                    <div>
+                      <button
+                        disabled={!index}
+                        onClick={() => X(index - 1)}
+                        aria-label="Önceki saat"
+                      >
+                        ←
+                      </button>{" "}
+                      <b>{hour(h.t)} TSİ</b>{" "}
+                      <button
+                        disabled={index === 71}
+                        onClick={() => X(index + 1)}
+                        aria-label="Sonraki saat"
+                      >
+                        →
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    aria-label="Saat"
+                    type="range"
+                    min="0"
+                    max="71"
+                    value={index}
+                    onChange={(e) => X(+e.target.value)}
+                  />
+                  {sim && <small>{simText}</small>}
+                  <div className="plots">
+                    {[false, true].map((r) => (
+                      <Plot
+                        key={+r}
+                        hours={row.hours}
+                        index={index}
+                        admin={admin}
+                        pick={X}
+                        risk={r}
+                      />
+                    ))}
+                  </div>
+                  <details>
+                    <summary>Saatlik veri tablosu</summary>
+                    <Grid
+                      rows={[
+                        [
+                          "TSİ",
+                          "mm",
+                          "Risk",
+                          "Yağış olasılığı %",
+                          "km/sa",
+                          "Yön °",
+                        ],
+                        ...row.hours.map((v) => [
+                          when(v.t),
+                          v.rain,
+                          admin ? v.score : levels[v.level],
+                          v.prob,
+                          v.wind,
+                          v.direction,
+                        ]),
+                      ]}
+                    />
+                  </details>
+                </section>
+                {admin && (
+                  <div className="workspace">
+                    <section>
+                      <h3>Müdahale kaynakları</h3>
+                      {sim ? (
+                        <>
+                          <p>{simText}</p>
+                          <select
+                            aria-label="Kaynak"
+                            value={filter}
+                            onChange={(e) => K(e.target.value)}
+                          >
+                            {Array.from(
+                              new Set<string>([
+                                "Tümü",
+                                ...data.teams.map((t) => t.kind),
+                              ]),
+                            ).map((t) => (
+                              <option key={t}>{t}</option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Olay"
+                            onChange={(e) => V(e.target.value)}
+                          >
+                            {["Su baskını", "Ulaşım", "Sağlık"].map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                          <p>
+                            {best
+                              ? levels[h.level] +
+                                " risk · " +
+                                event +
+                                " için en yakın uygun ekip " +
+                                best.kind +
+                                " · " +
+                                best.km.toFixed(1) +
+                                " km kuş uçuşu. Sevk yapılmaz."
+                              : h.level < 2
+                                ? "Düşük göstergede ekip önerilmedi."
+                                : "Uygun eşleşme yok."}
+                          </p>
+                          <Grid
+                            rows={nearby.map((t) => [
+                              t.kind,
+                              t.mobile ? "Hareketli" : "Sabit istasyon",
+                              regions[t.base].name,
+                              t.state,
+                              t.km.toFixed(1) + " km",
+                            ])}
+                          />
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={sound}
+                              onChange={(e) => H(e.target.checked)}
+                            />{" "}
+                            Ses
+                          </label>
+                          <button
+                            onClick={() => ring("Test alarmı · " + simText)}
+                          >
+                            Alarmı test et
+                          </button>
+                        </>
+                      ) : (
+                        <p>Doğrulanmış ekip verisi yok.</p>
+                      )}
+                      <p role="status">{notice}</p>
+                      <h3>Geçmiş olay seçkisi</h3>
+                      {data.events
+                        .filter((e) => e.ilce === reg.name)
+                        .map((e) => (
+                          <a key={e.tarih} href={e.kaynak_url}>
+                            {e.tarih} · {e.etki} ↗{" "}
+                          </a>
+                        ))}
+                      <small>Seçkiden sıklık çıkarılamaz.</small>
+                    </section>
+                    <Ranking
+                      rows={ranked}
+                      title={"İlçe önceliği · 0–100 " + (sim ? simText : "")}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            <section>
+              <strong>
+                {data.source} · {data.status}
+              </strong>{" "}
+              · Referans {when(data.ref)} TSİ · {data.scope}
+              <p>
+                {sim
+                  ? "Sabit örnek girdiler"
+                  : "Model çıktısı · MGM istasyon ölçümü değildir"}{" "}
+                · {reg.lat}° K, {reg.lon}° D ·{" "}
+                {row.error
+                  ? "Geçersiz nokta"
+                  : sim
+                    ? "Fiziksel girdiler sentetik"
+                    : "Yerel fiziksel veri yetersiz"}
+              </p>
+              <p>
+                Geçmiş / gelecek 72 saat {row.past ?? "—"} / {row.future ?? "—"}{" "}
+                mm · Model verisi{" "}
+                {row.same.length ? " · Ortak hücre " + row.same.join(", ") : ""}
+              </p>
+              <p>
+                Deneysel karar desteği. Güvenli saat garantisi vermez.{" "}
+                <a href="https://www.mgm.gov.tr/uyarilar/uyari-liste.aspx">
+                  MGM resmî uyarıları ↗
+                </a>
+              </p>
+            </section>
+          </>
+        )}
+        <footer>AERİS · Afet Erken Risk ve İklim Sistemi</footer>
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

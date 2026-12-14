@@ -1,0 +1,77 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>İstanbul · 72 saatlik yağış</title>
+<style>
+*{box-sizing:border-box}body{background:#081f30;color:#f1f9ff;margin:0 auto;padding:6vh 5%;max-width:900px;font:16px/1.55 system-ui}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #406073;padding-bottom:16px;font-weight:bold;letter-spacing:.1em}
+h1{font-size:clamp(26px,5vw,42px);margin:24px 0 16px;letter-spacing:-.04em}
+select,button{padding:10px 15px;color:inherit;background:#143649;border:1px solid #577685;border-radius:9px;font:inherit}
+button{background:#8be8cf;color:#082735;font-weight:650;cursor:pointer}button:disabled{opacity:.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+section{background:#123448;border-radius:16px;padding:22px}section+section{background:#124842}
+strong{font-size:clamp(32px,6vw,48px);display:block;margin:9px 0;letter-spacing:-.035em}
+small,footer,#detail{color:#cadaeb;font-size:14px}a,header{color:#90ecd7}#status{color:#9ef0db}#status.warn{color:#ffd292}
+footer{margin-top:26px;border-top:1px solid #406073;padding-top:14px}#detail{white-space:pre-line}label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+</style><main>
+<header>İSTANBUL <small>YAĞIŞ / 72 SAAT</small></header>
+<h1>Geçmiş ve beklenen yağış</h1>
+<div class="bar"><label>Örnek nokta <select id="place"></select></label><button id="check">Yenile</button></div>
+<p role="status" id="status">Bağlanıyor…</p>
+<div class="cards">
+<section>Geçmiş 72 saat · Model<strong id="past">—</strong><small id="before"></small></section>
+<section>Gelecek 72 saat · Tahmin<strong id="future">—</strong><small id="after"></small></section>
+</div><p id="detail"></p>
+<footer>Her ilçe için yaklaşık bir nokta kullanılır. Değerler ilçe ortalaması veya istasyon ölçümü değildir. Sel olasılığı vermez. Saatler İstanbul saatidir. Sayfa açıkken 15 dakikada bir yenileme denenir.<p>Kaynak <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Saatlik yağışlardan hesaplandı.</p></footer>
+<noscript>Güncel verileri almak için JavaScript etkin olmalıdır.</noscript></main><script>
+/*MODULE*/
+const points=/*POINTS*/;
+const el=id=>document.getElementById(id), place=el('place'), btn=el('check');
+points.forEach(([name],i)=>place.add(new Option(name,i)));
+place.value=String(points.findIndex(p=>p[0]==='Fatih'));
+const interval=900000;
+let rows=[],lastAttempt=0,busy=false,problem='';
+const stamp=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const mm=v=>v===null?'Veri eksik':v.toLocaleString('tr-TR',{maximumFractionDigits:6})+' mm';
+function draw(){
+ const i=Number(place.value), r=rows[i], ok=r&&!r.error, status=el('status');
+ for(const id of ['before','after','past','future','detail'])el(id).textContent='';
+ const issues=problem||r?.error||'';
+ if(!ok){
+   status.className=busy?'':'warn';
+   status.textContent=busy?'Veriler alınıyor…':'Veri alınamadı. '+issues;
+   el('past').textContent=el('future').textContent='—';return;
+ }
+ const ref=Date.parse(r.referenceHour),received=Date.parse(r.updatedAt),age=Date.now()-received;
+ const old=!!issues||hour()*1000!==ref||age>=interval||age<0;
+ const partial=r.next72hRain===null||r.past72hRain===null;
+ status.className=old||partial?'warn':'';
+ status.textContent=(old?'Eski kayıt · ':'')+(busy?'Yenileniyor… ':issues?'Güncelleme başarısız. '+issues+' ':'')+
+   (partial?'Eksik yağış verisi · ':'')+'Son başarılı alım '+stamp(received);
+ el('past').textContent=mm(r.past72hRain);el('future').textContent=mm(r.next72hRain);
+ el('before').textContent=stamp(ref-72*3600000)+' – '+stamp(ref);
+ el('after').textContent=stamp(ref)+' – '+stamp(ref+72*3600000);
+ const shared=points.filter((p,j)=>i!==j&&rows[j]?.modelPoint?.join()===r.modelPoint.join()).map(p=>p[0]);
+ el('detail').textContent='Seçilen nokta '+r.requestedPoint.join(', ')+' · Model noktası '+r.modelPoint.map(n=>n.toFixed(4)).join(', ')+
+  (shared.length?'\nAynı model hücresini paylaşan noktalar: '+shared.join(', '):'')+
+  (rows.some(x=>x.error)?'\nBazı noktalardan veri alınamadı.':'');
+}
+async function update(){
+ if(busy)return;
+ busy=btn.disabled=true;lastAttempt=Date.now();draw();
+ try{rows=await getWeatherBatch(points.map(p=>p.slice(1)));problem='';}
+ catch(e){problem=e.message||'Bağlantı hatası';}
+ finally{busy=btn.disabled=false;draw();}
+}
+function resume(){
+ if(document.hidden)return;
+ draw();
+ const age=Date.now()-lastAttempt;
+ if(age>=interval||age<0||Math.floor(lastAttempt/3600000)!==Math.floor(Date.now()/3600000))return update();
+}
+place.onchange=draw;btn.onclick=update;
+document.addEventListener('visibilitychange',resume);
+window.addEventListener('pageshow',resume);
+window.addEventListener('online',()=>{if(problem||rows.some(r=>r.error))return update();return resume()});
+setInterval(resume,30000);
+update();
+</script></html>
